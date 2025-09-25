@@ -17,7 +17,7 @@ export default function Home() {
             </p>
           </header>
 
-          <div className="max-w-2xl mx-auto">
+          <div className="max-w-3xl mx-auto">
             <ResponseButtons />
 
             <Tabs defaultValue="feed" className="w-full mt-8 md:mt-12">

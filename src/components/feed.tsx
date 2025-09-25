@@ -32,7 +32,7 @@ export default function Feed() {
                 </p>
               </div>
               {item.action === 'completed' ? (
-                <CheckCircle2 className="h-6 w-6 text-primary" />
+                <CheckCircle2 className="h-6 w-6 text-green-500" />
               ) : (
                 <XCircle className="h-6 w-6 text-destructive" />
               )}

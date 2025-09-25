@@ -52,7 +52,7 @@ export default function Leaderboard() {
                     <span className="font-medium">{user.name}</span>
                   </div>
                 </TableCell>
-                <TableCell className="text-right font-bold text-lg text-primary">{user.score}</TableCell>
+                <TableCell className="text-right font-bold text-lg">{user.score}</TableCell>
               </TableRow>
             ))}
           </TableBody>
