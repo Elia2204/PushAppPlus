@@ -10,20 +10,53 @@ import {
 } from '@/components/ui/table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Medal, Crown, Flame } from 'lucide-react';
-import type { UserProfile } from '@/lib/types';
+import type { Activity, UserProfile } from '@/lib/types';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy } from 'firebase/firestore';
+import { collection, query, orderBy, limit } from 'firebase/firestore';
+import { useMemo } from 'react';
 
+type LeaderboardUser = {
+  id: string;
+  name: string;
+  avatarUrl: string;
+  score: number;
+  streak: number; // Note: streak calculation from activities is complex, setting to 0 for now.
+}
 
 export default function Leaderboard() {
   const firestore = useFirestore();
   
-  const usersQuery = useMemoFirebase(() => {
+  const activitiesQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'users'), orderBy('score', 'desc'));
+    // Fetch last 100 activities to build the leaderboard
+    return query(collection(firestore, 'activities'), orderBy('timestamp', 'desc'), limit(100));
   }, [firestore]);
 
-  const { data: users, isLoading } = useCollection<UserProfile>(usersQuery);
+  const { data: activities, isLoading } = useCollection<Activity>(activitiesQuery);
+
+  const leaderboardData = useMemo(() => {
+    if (!activities) return [];
+    
+    const userScores: { [key: string]: LeaderboardUser } = {};
+
+    activities.forEach(activity => {
+      if (activity.action === 'completed') {
+        if (!userScores[activity.userId]) {
+          userScores[activity.userId] = {
+            id: activity.userId,
+            name: activity.userName,
+            avatarUrl: activity.userAvatar,
+            score: 0,
+            streak: 0, // Streak calculation is complex, omitting for now
+          };
+        }
+        userScores[activity.userId].score += 1;
+      }
+    });
+
+    return Object.values(userScores).sort((a, b) => b.score - a.score);
+
+  }, [activities]);
 
   const getRankIcon = (rank: number) => {
     if (rank === 0) return <Crown className="h-5 w-5 text-yellow-400" />;
@@ -51,7 +84,7 @@ export default function Leaderboard() {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {users && users.map((user, index) => (
+          {leaderboardData && leaderboardData.map((user, index) => (
             <TableRow key={user.id} className="border-b-border/20">
               <TableCell className="font-medium">
                 <div className="flex items-center justify-center w-[24px]">
@@ -79,7 +112,7 @@ export default function Leaderboard() {
           ))}
         </TableBody>
       </Table>
-       {(!users || users.length === 0) && !isLoading && (
+       {(!leaderboardData || leaderboardData.length === 0) && !isLoading && (
           <p className="text-center text-muted-foreground py-8">Nessun utente in classifica. Inizia a giocare!</p>
       )}
     </>
