@@ -8,6 +8,7 @@ import type { UserProfile } from '@/lib/types';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import Image from 'next/image';
 
 // Dati statici di esempio per un profilo utente
 const MOCK_USER_PROFILE: UserProfile = {
@@ -19,10 +20,45 @@ const MOCK_USER_PROFILE: UserProfile = {
     streak: 12,
 };
 
+// Dati statici di esempio per le attività
+const MOCK_ACTIVITIES = [
+    { id: '1', photoUrl: 'https://picsum.photos/seed/1/600/600' },
+    { id: '2', photoUrl: 'https://picsum.photos/seed/2/600/600' },
+    { id: '3', photoUrl: 'https://picsum.photos/seed/3/600/600' },
+    { id: '4', photoUrl: 'https://picsum.photos/seed/4/600/600' },
+    { id: '5', photoUrl: 'https://picsum.photos/seed/5/600/600' },
+    { id: '6', photoUrl: 'https://picsum.photos/seed/6/600/600' },
+];
+
 
 function UserActivityFeed({ userId }: { userId: string }) {
-    // Temporaneamente disabilitato per evitare errori di permessi
-    return <p className="text-center text-muted-foreground mt-4">La cronologia delle attività è temporaneamente non disponibile.</p>;
+    // Usiamo dati statici per evitare errori di permessi
+    const activities = MOCK_ACTIVITIES;
+    const isLoading = false;
+    
+    if (isLoading) {
+        return <p className="text-center text-muted-foreground mt-4">Caricamento attività...</p>;
+    }
+    
+    if (!activities || activities.length === 0) {
+      return <p className="text-center text-muted-foreground mt-4">Nessuna attività da mostrare.</p>;
+    }
+
+    return (
+        <div className="grid grid-cols-3 gap-1">
+            {activities.map(activity => (
+                <div key={activity.id} className="relative aspect-square">
+                    <Image 
+                        src={activity.photoUrl} 
+                        alt="Foto attività" 
+                        fill
+                        className="object-cover"
+                        sizes="(max-width: 768px) 33vw, 150px"
+                    />
+                </div>
+            ))}
+        </div>
+    );
 }
 
 export default function UserProfilePage({ params }: { params: Promise<{ userId: string }> }) {
@@ -39,7 +75,7 @@ export default function UserProfilePage({ params }: { params: Promise<{ userId: 
 
   // Usiamo i dati statici di esempio invece di caricarli da Firestore
   const userProfile = MOCK_USER_PROFILE;
-  const isLoading = isUserLoading;
+  const isLoading = false; // Dato che usiamo dati statici, non c'è caricamento
   
   if (isLoading) {
     return (
@@ -100,7 +136,7 @@ export default function UserProfilePage({ params }: { params: Promise<{ userId: 
         </div>
         
         <div>
-            <h3 className="text-lg font-semibold mb-2 px-1">Attività</h3>
+            <h3 className="text-lg font-semibold mb-4 px-1">Attività</h3>
             <UserActivityFeed userId={userId} />
         </div>
       </div>

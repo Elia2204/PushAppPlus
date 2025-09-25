@@ -10,27 +10,68 @@ import {
 } from '@/components/ui/table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Crown, Flame, Medal } from 'lucide-react';
-import Link from 'next/link';
+import type { UserProfile, Activity } from '@/lib/types';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, query, orderBy, limit } from 'firebase/firestore';
+import { useMemo } from 'react';
 
-type LeaderboardUser = {
-  id: string;
-  name: string;
-  avatarUrl: string;
+type LeaderboardEntry = {
+  userId: string;
+  userName: string;
+  userAvatar: string;
   score: number;
-  streak: number; 
+  streak: number; // Placeholder, as we can't get this easily without reading user docs
 };
 
-// Dati statici di esempio
-const MOCK_USERS: LeaderboardUser[] = [
-    { id: '1', name: 'Elia', avatarUrl: 'https://i.pravatar.cc/150?u=elia', score: 102, streak: 12 },
-    { id: '2', name: 'Chiara', avatarUrl: 'https://i.pravatar.cc/150?u=chiara', score: 98, streak: 8 },
-    { id: '3', name: 'Marco', avatarUrl: 'https://i.pravatar.cc/150?u=marco', score: 85, streak: 3 },
-    { id: '4', name: 'Sara', avatarUrl: 'https://i.pravatar.cc/150?u=sara', score: 72, streak: 0 },
-    { id: '5', name: 'Luca', avatarUrl: 'https://i.pravatar.cc/150?u=luca', score: 66, streak: 5 },
-];
-
-
 export default function Leaderboard() {
+  const firestore = useFirestore();
+
+  const activitiesQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'activities'), orderBy('timestamp', 'desc'), limit(100));
+  }, [firestore]);
+
+  const { data: activities, isLoading: isLoadingActivities } = useCollection<Activity>(activitiesQuery);
+  const usersQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'users');
+  }, [firestore]);
+  
+  const { data: users, isLoading: isLoadingUsers } = useCollection<UserProfile>(usersQuery);
+
+  const leaderboardData = useMemo(() => {
+    if (!activities || !users) return [];
+
+    const userMap = new Map<string, UserProfile>(users.map(u => [u.id, u]));
+    const scores = new Map<string, { count: number; latestActivity: Activity }>();
+
+    activities.forEach(activity => {
+      if (!scores.has(activity.userId)) {
+        scores.set(activity.userId, { count: 0, latestActivity: activity });
+      }
+      const current = scores.get(activity.userId)!;
+      current.count += 1;
+      if (activity.timestamp.toMillis() > current.latestActivity.timestamp.toMillis()) {
+        current.latestActivity = activity;
+      }
+    });
+    
+    const ranked: LeaderboardEntry[] = Array.from(scores.entries()).map(([userId, data]) => {
+      const userProfile = userMap.get(userId);
+      return {
+        userId,
+        userName: userProfile?.name || data.latestActivity.userName,
+        userAvatar: userProfile?.avatarUrl || data.latestActivity.userAvatar,
+        score: data.count,
+        streak: userProfile?.streak || 0,
+      };
+    });
+
+    return ranked.sort((a, b) => b.score - a.score);
+  }, [activities, users]);
+
+  const isLoading = isLoadingActivities || isLoadingUsers;
+
   const getRankIcon = (rank: number) => {
     if (rank === 0) return <Crown className="h-5 w-5 text-yellow-400" />;
     if (rank === 1) return <Medal className="h-5 w-5 text-slate-400" />;
@@ -38,6 +79,10 @@ export default function Leaderboard() {
     return <span className="font-mono text-sm text-muted-foreground">{rank + 1}</span>;
   };
   
+  if (isLoading) {
+      return <p className="text-center text-muted-foreground py-8">Caricamento classifica...</p>
+  }
+
   return (
     <>
       <Table>
@@ -49,22 +94,21 @@ export default function Leaderboard() {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {MOCK_USERS.map((user, index) => (
-            <TableRow key={user.id} className="border-b-border/20">
+          {leaderboardData.map((user, index) => (
+            <TableRow key={user.userId} className="border-b-border/20">
               <TableCell className="font-medium">
                 <div className="flex items-center justify-center w-[24px]">
                   {getRankIcon(index)}
                 </div>
               </TableCell>
               <TableCell>
-                <Link href={`/profile/${user.id}`} passHref>
-                  <div className="flex items-center space-x-3 group cursor-pointer">
+                  <div className="flex items-center space-x-3">
                     <Avatar className="h-8 w-8">
-                       <AvatarImage src={user.avatarUrl} alt={user.name} />
-                       <AvatarFallback>{user.name ? user.name.charAt(0) : 'U'}</AvatarFallback>
+                       <AvatarImage src={user.userAvatar} alt={user.userName} />
+                       <AvatarFallback>{user.userName ? user.userName.charAt(0) : 'U'}</AvatarFallback>
                     </Avatar>
                     <div className="flex items-center gap-2">
-                      <span className="font-medium text-sm group-hover:underline">{user.name || `User ${user.id.substring(0,5)}`}</span>
+                      <span className="font-medium text-sm">{user.userName || `User ${user.userId.substring(0,5)}`}</span>
                       {user.streak > 1 && (
                         <span className="flex items-center gap-1 text-xs text-orange-500 font-semibold">
                           <Flame className="h-4 w-4" /> {user.streak}
@@ -72,14 +116,13 @@ export default function Leaderboard() {
                       )}
                     </div>
                   </div>
-                </Link>
               </TableCell>
               <TableCell className="text-right font-bold text-base text-foreground">{user.score}</TableCell>              
             </TableRow>
           ))}
         </TableBody>
       </Table>
-       {(!MOCK_USERS || MOCK_USERS.length === 0) && (
+       {(!leaderboardData || leaderboardData.length === 0) && !isLoading && (
           <p className="text-center text-muted-foreground py-8">Nessun utente in classifica. Inizia a giocare!</p>
       )}
     </>

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/firebase/auth/use-user';
 import { useFirestore, useDoc, updateDocumentNonBlocking, useMemoFirebase, useCollection } from '@/firebase';
-import { doc, collection, query, where, orderBy } from 'firebase/firestore';
+import { doc, collection, query, where, orderBy, limit } from 'firebase/firestore';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -36,8 +36,43 @@ const AVATAR_COUNT = 15;
 const avatars = Array.from({ length: AVATAR_COUNT }, (_, i) => `https://i.pravatar.cc/150?u=person${i}`);
 
 function UserActivityFeed({ userId }: { userId: string }) {
-    // Temporaneamente disabilitato per evitare errori di permessi
-    return <p className="text-center text-muted-foreground mt-4">La cronologia delle attività è temporaneamente non disponibile.</p>;
+    const firestore = useFirestore();
+
+    const activitiesQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return query(
+            collection(firestore, 'activities'), 
+            where('userId', '==', userId), 
+            orderBy('timestamp', 'desc'),
+            limit(15)
+        );
+    }, [firestore, userId]);
+    
+    const { data: activities, isLoading } = useCollection<Activity>(activitiesQuery);
+    
+    if (isLoading) {
+        return <p className="text-center text-muted-foreground mt-4">Caricamento attività...</p>;
+    }
+    
+    if (!activities || activities.length === 0) {
+      return <p className="text-center text-muted-foreground mt-4">Nessuna attività recente. Completa una sfida!</p>;
+    }
+
+    return (
+        <div className="grid grid-cols-3 gap-1">
+            {activities.map(activity => (
+                <div key={activity.id} className="relative aspect-square">
+                    <Image 
+                        src={activity.photoUrl} 
+                        alt="Foto attività" 
+                        fill
+                        className="object-cover rounded-md"
+                        sizes="(max-width: 768px) 33vw, 150px"
+                    />
+                </div>
+            ))}
+        </div>
+    );
 }
 
 export default function ProfilePage() {
