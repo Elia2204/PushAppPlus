@@ -18,8 +18,8 @@ import { useAuth, useFirestore, setDocumentNonBlocking } from '@/firebase';
 import { initiateEmailSignIn, initiateEmailSignUp, initiateGoogleSignIn } from '@/firebase/non-blocking-login';
 import { doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { useEffect } from 'react';
-import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
+import { useEffect, useState } from 'react';
+import { onAuthStateChanged, User as FirebaseUser, getAuth, signInWithEmailAndPassword, linkWithCredential, AuthError, OAuthCredential } from 'firebase/auth';
 
 const loginSchema = z.object({
   email: z.string().email({ message: 'Inserisci un indirizzo email valido.' }),
@@ -36,6 +36,7 @@ export function AuthForm() {
   const auth = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
+  const [googleCredential, setGoogleCredential] = useState<OAuthCredential | null>(null);
 
   const loginForm = useForm<z.infer<typeof loginSchema>>({
     resolver: zodResolver(loginSchema),
@@ -71,8 +72,20 @@ export function AuthForm() {
     return () => unsubscribe();
   }, [auth, firestore, registerForm, toast]);
 
-  const handleAuthError = (error: any) => {
-    if (error.code === 'auth/operation-not-allowed') {
+  const handleAuthError = (error: AuthError & { credential?: OAuthCredential }) => {
+    if (error.code === 'auth/account-exists-with-different-credential') {
+        const email = error.customData?.email;
+        if (email) {
+            loginForm.setValue('email', email);
+        }
+        setGoogleCredential(error.credential || null);
+        toast({
+            variant: 'destructive',
+            title: 'Account già esistente',
+            description: 'Esiste già un account con questa email. Accedi con la tua password per collegare il tuo account Google.',
+            duration: 7000,
+        });
+    } else if (error.code === 'auth/operation-not-allowed') {
        toast({
         variant: 'destructive',
         title: 'Metodo di accesso non abilitato',
@@ -88,9 +101,26 @@ export function AuthForm() {
     }
   };
 
-  const onLoginSubmit = (data: z.infer<typeof loginSchema>) => {
+  const onLoginSubmit = async (data: z.infer<typeof loginSchema>) => {
     if (!auth) return;
-    initiateEmailSignIn(auth, data.email, data.password, handleAuthError);
+    
+    // If we have a pending Google credential, try to link it.
+    if (googleCredential) {
+      try {
+        const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
+        await linkWithCredential(userCredential.user, googleCredential);
+        toast({
+          title: 'Account collegato!',
+          description: 'Il tuo account Google è stato collegato con successo.',
+        });
+        setGoogleCredential(null); // Clear credential after linking
+      } catch (error: any) {
+        handleAuthError(error);
+      }
+    } else {
+      // Standard email sign-in
+      initiateEmailSignIn(auth, data.email, data.password, handleAuthError);
+    }
   };
 
   const onRegisterSubmit = (data: z.infer<typeof registerSchema>) => {
@@ -140,7 +170,7 @@ export function AuthForm() {
                   </FormItem>
                 )}
               />
-              <Button type="submit" className="w-full">Accedi</Button>
+              <Button type="submit" className="w-full">{googleCredential ? 'Collega Account' : 'Accedi'}</Button>
             </form>
           </Form>
         </div>

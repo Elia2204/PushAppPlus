@@ -7,9 +7,11 @@ import {
   signInWithPopup,
   GoogleAuthProvider,
   updateProfile,
+  AuthError,
+  OAuthCredential
 } from 'firebase/auth';
 
-type ErrorCallback = (error: any) => void;
+type ErrorCallback = (error: AuthError & { credential?: OAuthCredential }) => void;
 
 /** Initiate anonymous sign-in (non-blocking). */
 export function initiateAnonymousSignIn(authInstance: Auth, onError?: ErrorCallback): void {
@@ -45,10 +47,16 @@ export function initiateEmailSignIn(authInstance: Auth, email: string, password:
 /** Initiate Google sign-in (non-blocking). */
 export function initiateGoogleSignIn(authInstance: Auth, onError?: ErrorCallback): void {
     const provider = new GoogleAuthProvider();
-    signInWithPopup(authInstance, provider).catch(error => {
-        console.error("Google sign-in error", error);
-        onError?.(error);
+    signInWithPopup(authInstance, provider)
+      .catch(error => {
+        // Handle account exists with different credential error
+        if (error.code === 'auth/account-exists-with-different-credential') {
+            const credential = GoogleAuthProvider.credentialFromError(error);
+            // Pass both the error and the credential to the callback
+            onError?.({ ...error, credential });
+        } else {
+            console.error("Google sign-in error", error);
+            onError?.(error);
+        }
     });
 }
-
-    
