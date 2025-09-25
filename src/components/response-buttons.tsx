@@ -9,7 +9,7 @@ import { useFirestore, useDoc, addDocumentNonBlocking, updateDocumentNonBlocking
 import { doc, serverTimestamp, increment, collection, Timestamp } from 'firebase/firestore';
 import type { User as FirebaseUser } from 'firebase/auth';
 import type { UserProfile } from '@/lib/types';
-import { isToday, isYesterday, subDays } from 'date-fns';
+import { isToday, isYesterday } from 'date-fns';
 
 
 type ResponseButtonsProps = {
@@ -101,16 +101,16 @@ export default function ResponseButtons({ user }: ResponseButtonsProps) {
           <div className="text-center">
             <div className="mb-8">
               <Dumbbell className="h-16 w-16 mx-auto text-primary mb-4" />
-              <p className="text-xl text-muted-foreground">Oggi devi fare:</p>
-              <p className="text-5xl md:text-7xl font-bold text-primary animate-scale-in">
+              <p className="text-lg md:text-xl text-muted-foreground">Oggi devi fare:</p>
+              <p className="text-6xl md:text-7xl font-bold text-primary animate-scale-in">
                 {pushupCount}
               </p>
-              <p className="text-xl md:text-2xl font-headline uppercase text-muted-foreground">Flessioni</p>
+              <p className="text-lg md:text-2xl font-headline uppercase text-muted-foreground">Flessioni</p>
             </div>
             <p className="mb-6 font-semibold text-lg">Hai completato la sfida?</p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Button
-                className="h-16 md:h-20 text-lg md:text-xl font-bold transition-transform duration-200 hover:scale-105"
+                className="h-16 md:h-20 text-base md:text-xl font-bold transition-transform duration-200 hover:scale-105"
                 onClick={() => handleResponse('completed')}
               >
                 <Check className="mr-3 h-7 w-7" />
@@ -118,7 +118,7 @@ export default function ResponseButtons({ user }: ResponseButtonsProps) {
               </Button>
               <Button
                 variant="destructive"
-                className="h-16 md:h-20 text-lg md:text-xl font-bold transition-transform duration-200 hover:scale-105"
+                className="h-16 md:h-20 text-base md:text-xl font-bold transition-transform duration-200 hover:scale-105"
                 onClick={() => handleResponse('skipped')}
               >
                 <X className="mr-3 h-7 w-7" />

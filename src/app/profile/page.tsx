@@ -15,7 +15,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { useToast } from '@/hooks/use-toast';
 import type { UserProfile, Activity } from '@/lib/types';
 import Link from 'next/link';
-import { ArrowLeft, CheckCircle2, XCircle, Crown, Medal, Flame } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, XCircle, Crown, Flame } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { formatDistanceToNow } from 'date-fns';
@@ -26,9 +26,9 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogFooter,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 
 const profileSchema = z.object({
@@ -116,58 +116,62 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center bg-background p-4 pt-16 md:pt-4 md:justify-center">
-       <div className="w-full max-w-md relative">
-        <Link href="/" className="absolute left-0 -top-10 md:-top-0 md:-translate-y-12 text-muted-foreground hover:text-primary transition-colors">
-          <ArrowLeft className="h-6 w-6" />
-        </Link>
-        <Card className="w-full mb-6">
-          <CardHeader className="items-center">
-             <Dialog open={isAvatarDialogOpen} onOpenChange={setAvatarDialogOpen}>
-              <DialogTrigger asChild>
-                 <div className="relative group cursor-pointer">
+    <div className="min-h-screen bg-background">
+       <div className="w-full max-w-md mx-auto p-4 pt-8 md:pt-12">
+        <div className="relative mb-6">
+            <Link href="/" className="absolute left-0 top-1 text-muted-foreground hover:text-primary transition-colors">
+            <ArrowLeft className="h-6 w-6" />
+            </Link>
+            <h1 className="text-center text-2xl font-bold text-foreground">Profilo</h1>
+        </div>
+        
+        <div className="flex flex-col items-center mb-8">
+            <Dialog open={isAvatarDialogOpen} onOpenChange={setAvatarDialogOpen}>
+            <DialogTrigger asChild>
+                <div className="relative group cursor-pointer mb-4">
                     <Avatar className="h-24 w-24 border-4 border-primary/50 group-hover:border-primary transition-colors">
-                      <AvatarImage src={userProfile?.avatarUrl} alt={userProfile?.name} />
-                      <AvatarFallback>{userProfile?.name?.charAt(0) || 'U'}</AvatarFallback>
+                    <AvatarImage src={userProfile?.avatarUrl} alt={userProfile?.name} />
+                    <AvatarFallback>{userProfile?.name?.charAt(0) || 'U'}</AvatarFallback>
                     </Avatar>
                     <div className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                      <p className="text-white text-xs text-center">Cambia</p>
+                    <p className="text-white text-xs text-center">Cambia</p>
                     </div>
                 </div>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-[425px]">
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[425px]">
                 <DialogHeader>
-                  <DialogTitle>Scegli il tuo Avatar</DialogTitle>
-                  <DialogDescription>
+                <DialogTitle>Scegli il tuo Avatar</DialogTitle>
+                <DialogDescription>
                     Seleziona una nuova immagine per il tuo profilo.
-                  </DialogDescription>
+                </DialogDescription>
                 </DialogHeader>
                 <div className="grid grid-cols-4 gap-4 py-4">
-                  {avatars.map((avatar, index) => (
+                {avatars.map((avatar, index) => (
                     <Avatar key={index} className="h-16 w-16 cursor-pointer hover:ring-2 ring-primary" onClick={() => handleAvatarSelect(avatar)}>
-                      <AvatarImage src={avatar} />
-                      <AvatarFallback>{`A${index}`}</AvatarFallback>
+                    <AvatarImage src={avatar} />
+                    <AvatarFallback>{`A${index}`}</AvatarFallback>
                     </Avatar>
-                  ))}
+                ))}
                 </div>
-              </DialogContent>
+            </DialogContent>
             </Dialog>
 
 
-            <CardTitle className="text-center text-3xl mt-4">{userProfile?.name}</CardTitle>
-            <div className="flex items-center gap-4 text-muted-foreground mt-2">
-                <div className="flex items-center gap-1">
-                    <Crown className="h-5 w-5 text-yellow-400" />
+            <h2 className="text-center text-3xl font-bold">{userProfile?.name}</h2>
+            <div className="flex items-center gap-6 text-muted-foreground mt-2">
+                <div className="flex flex-col items-center gap-1">
+                    <Crown className="h-6 w-6 text-yellow-400" />
                     <span className="font-bold text-lg text-foreground">{userProfile?.score || 0}</span>
+                    <span className="text-xs">Punti</span>
                 </div>
-                <div className="flex items-center gap-1">
-                    <Flame className="h-5 w-5 text-orange-500" />
+                <div className="flex flex-col items-center gap-1">
+                    <Flame className="h-6 w-6 text-orange-500" />
                     <span className="font-bold text-lg text-foreground">{userProfile?.streak || 0}</span>
+                    <span className="text-xs">Streak</span>
                 </div>
             </div>
-          </CardHeader>
-          
-        </Card>
+        </div>
+        
 
         <Tabs defaultValue="activity" className="w-full">
             <TabsList className="grid w-full grid-cols-2">
