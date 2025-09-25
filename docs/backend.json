@@ -20,9 +20,9 @@
           "description": "The user's email address."
         },
         "avatarUrl": {
-            "type": "string",
-            "format": "uri",
-            "description": "URL of the user's profile picture."
+          "type": "string",
+          "format": "uri",
+          "description": "URL of the user's profile picture."
         },
         "score": {
           "type": "number",
@@ -36,6 +36,9 @@
       },
       "required": [
         "id",
+        "name",
+        "email",
+        "avatarUrl",
         "score"
       ]
     },
@@ -54,17 +57,20 @@
           "description": "ID of the user who performed the action."
         },
         "userName": {
-            "type": "string",
-            "description": "Display name of the user at the time of action."
+          "type": "string",
+          "description": "Display name of the user at the time of action."
         },
         "userAvatar": {
-            "type": "string",
-            "format": "uri",
-            "description": "URL of the user's avatar at the time of action."
+          "type": "string",
+          "format": "uri",
+          "description": "URL of the user's avatar at the time of action."
         },
         "action": {
           "type": "string",
-          "enum": ["completed", "skipped"]
+          "enum": [
+            "completed",
+            "skipped"
+          ]
         },
         "timestamp": {
           "type": "string",
@@ -75,6 +81,8 @@
       "required": [
         "id",
         "userId",
+        "userName",
+        "userAvatar",
         "action",
         "timestamp"
       ]
@@ -87,21 +95,17 @@
     ]
   },
   "firestore": {
-    "collections": [
-      {
-        "path": "/users/{userId}",
-        "schema": {
-          "$ref": "#/entities/UserProfile"
-        },
-        "description": "Stores public user profiles. The document ID is the Firebase Auth UID."
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
       },
-      {
-        "path": "/activities/{activityId}",
-        "schema": {
-          "$ref": "#/entities/Activity"
-        },
-        "description": "Stores all user activities (challenge completions/skips) for the global feed."
-      }
-    ]
+      "description": "Stores public user profiles. The document ID is the Firebase Auth UID."
+    },
+    "/activities/{activityId}": {
+      "schema": {
+        "$ref": "#/entities/Activity"
+      },
+      "description": "Stores all user activities (challenge completions/skips) for the global feed."
+    }
   }
 }
