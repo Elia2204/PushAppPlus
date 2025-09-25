@@ -71,21 +71,37 @@ export function AuthForm() {
     return () => unsubscribe();
   }, [auth, firestore, registerForm, toast]);
 
+  const handleAuthError = (error: any) => {
+    if (error.code === 'auth/operation-not-allowed') {
+       toast({
+        variant: 'destructive',
+        title: 'Metodo di accesso non abilitato',
+        description: 'Vai alla Console Firebase > Authentication > Sign-in method e abilita il provider che stai cercando di usare.',
+        duration: 9000,
+      });
+    } else {
+      toast({
+        variant: 'destructive',
+        title: 'Errore di autenticazione',
+        description: error.message || 'Si è verificato un errore sconosciuto.',
+      });
+    }
+  };
 
   const onLoginSubmit = (data: z.infer<typeof loginSchema>) => {
     if (!auth) return;
-    initiateEmailSignIn(auth, data.email, data.password);
+    initiateEmailSignIn(auth, data.email, data.password, handleAuthError);
   };
 
   const onRegisterSubmit = (data: z.infer<typeof registerSchema>) => {
     if (!auth) return;
-    initiateEmailSignUp(auth, data.email, data.password);
+    initiateEmailSignUp(auth, data.email, data.password, data.name, handleAuthError);
   };
   
   const handleGoogleSignIn = () => {
     if (!auth) return;
-    initiateGoogleSignIn(auth);
     toast({ title: 'Accesso con Google in corso...' });
+    initiateGoogleSignIn(auth, handleAuthError);
   }
 
   return (
@@ -199,3 +215,5 @@ export function AuthForm() {
     </Tabs>
   );
 }
+
+    
