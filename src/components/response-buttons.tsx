@@ -1,84 +1,211 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
-import { Check, X } from 'lucide-react';
+import { Camera, Check, RefreshCw, Send, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useDoc, addDocumentNonBlocking, updateDocumentNonBlocking, useMemoFirebase } from '@/firebase';
 import { doc, serverTimestamp, increment, collection, Timestamp } from 'firebase/firestore';
 import type { User as FirebaseUser } from 'firebase/auth';
 import type { UserProfile } from '@/lib/types';
 import { isToday, isYesterday } from 'date-fns';
+import { getStorage, ref, uploadString, getDownloadURL } from 'firebase/storage';
+import { Card } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
-type ResponseButtonsProps = {
-    user: FirebaseUser;
+type ResponseViewProps = {
+  user: FirebaseUser;
 };
 
-export default function ResponseButtons({ user }: ResponseButtonsProps) {
-  const [pushupCount, setPushupCount] = useState(0);
+export default function ResponseButtons({ user, userData, pushupCount, hasRespondedToday }: { user: FirebaseUser, userData: UserProfile | null, pushupCount: number, hasRespondedToday: boolean}) {
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | undefined>(undefined);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const { toast } = useToast();
   const firestore = useFirestore();
+  const storage = getStorage();
 
   const userDocRef = useMemoFirebase(() => {
     if (!firestore || !user?.uid) return null;
     return doc(firestore, 'users', user.uid);
   }, [firestore, user?.uid]);
-  
-  const { data: userData } = useDoc<UserProfile>(userDocRef);
-  
-  const hasRespondedToday = useMemo(() => {
-    if (!userData?.lastResponseTimestamp) return false;
-    const lastResponseDate = userData.lastResponseTimestamp instanceof Timestamp
-      ? userData.lastResponseTimestamp.toDate()
-      : new Date(userData.lastResponseTimestamp);
-    return isToday(lastResponseDate);
-  }, [userData]);
 
+  const streamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => {
-    setPushupCount(Math.floor(Math.random() * 41) + 10);
+    return () => {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
+      }
+    };
   }, []);
 
-  const handleResponse = (response: 'completed' | 'skipped') => {
-    if (!userDocRef || !userData || !firestore) return;
-
-    const activitiesCollection = collection(firestore, 'activities');
-    
-    const activityData = {
-        userId: user.uid,
-        userName: userData.name || `User-${user.uid.substring(0,5)}`,
-        userAvatar: userData.avatarUrl || `https://i.pravatar.cc/150?u=${user.uid}`,
-        action: response,
-        timestamp: serverTimestamp(),
-    };
-
-    addDocumentNonBlocking(activitiesCollection, activityData);
-    
-    const userUpdateData: Partial<UserProfile> & {lastResponseTimestamp: any} = {
-        lastResponseTimestamp: serverTimestamp()
-    };
-    
-    const lastResponseDate = userData.lastResponseTimestamp?.toDate();
-
-    if (response === 'completed') {
-        userUpdateData.score = increment(1);
-        if (lastResponseDate && isYesterday(lastResponseDate)) {
-            userUpdateData.streak = increment(1);
-        } else if (!lastResponseDate || !isToday(lastResponseDate)) {
-            userUpdateData.streak = 1;
-        }
-    } else {
-        userUpdateData.streak = 0;
+  const openCamera = async () => {
+    if (typeof navigator.mediaDevices?.getUserMedia !== 'function') {
+      toast({
+        variant: 'destructive',
+        title: 'Fotocamera non supportata',
+        description: 'Il tuo browser non supporta l\'accesso alla fotocamera.',
+      });
+      setHasCameraPermission(false);
+      return;
     }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+      }
+      setHasCameraPermission(true);
+      setCameraOpen(true);
+    } catch (error) {
+      console.error('Error accessing camera:', error);
+      setHasCameraPermission(false);
+      toast({
+        variant: 'destructive',
+        title: 'Accesso alla fotocamera negato',
+        description: 'Abilita i permessi per la fotocamera nelle impostazioni del browser.',
+      });
+    }
+  };
+
+  const takePhoto = () => {
+    if (videoRef.current && canvasRef.current) {
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const context = canvas.getContext('2d');
+      if (context) {
+        context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
+        const dataUrl = canvas.toDataURL('image/jpeg');
+        setPhoto(dataUrl);
+      }
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
+      }
+      setCameraOpen(false);
+    }
+  };
+  
+  const uploadAndSubmit = async () => {
+    if (!photo || !userDocRef || !userData || !firestore) return;
+  
+    setIsUploading(true);
+    toast({
+      title: 'Caricamento in corso...',
+      description: 'La tua foto viene caricata, attendi.',
+    });
+  
+    try {
+      const storageRef = ref(storage, `challenges/${user.uid}/${new Date().toISOString()}.jpg`);
+      await uploadString(storageRef, photo, 'data_url');
+      const photoUrl = await getDownloadURL(storageRef);
+  
+      const activitiesCollection = collection(firestore, 'activities');
+      const activityData = {
+        userId: user.uid,
+        userName: userData.name || `User-${user.uid.substring(0, 5)}`,
+        userAvatar: userData.avatarUrl || `https://i.pravatar.cc/150?u=${user.uid}`,
+        action: 'completed' as const,
+        photoUrl: photoUrl,
+        challengeText: `${pushupCount} Flessioni`,
+        timestamp: serverTimestamp(),
+      };
+      addDocumentNonBlocking(activitiesCollection, activityData);
+  
+      const userUpdateData: Partial<UserProfile> & { lastResponseTimestamp: any } = {
+        lastResponseTimestamp: serverTimestamp(),
+        score: increment(1)
+      };
+  
+      const lastResponseDate = userData.lastResponseTimestamp?.toDate();
+      if (lastResponseDate && isYesterday(lastResponseDate)) {
+        userUpdateData.streak = increment(1);
+      } else if (!lastResponseDate || !isToday(lastResponseDate)) {
+        userUpdateData.streak = 1;
+      }
+  
+      updateDocumentNonBlocking(userDocRef, userUpdateData);
+  
+      toast({
+        title: 'Sfida completata!',
+        description: 'La tua attività è stata registrata con successo.',
+        duration: 3000,
+      });
+  
+    } catch (error) {
+      console.error("Upload error:", error);
+      toast({
+        variant: 'destructive',
+        title: 'Errore di caricamento',
+        description: 'Non è stato possibile caricare la tua foto. Riprova.',
+      });
+    } finally {
+      setIsUploading(false);
+      setPhoto(null);
+    }
+  };
+
+  const handleSkip = () => {
+    if (!userDocRef || !firestore) return;
     
-    updateDocumentNonBlocking(userDocRef, userUpdateData);
+    updateDocumentNonBlocking(userDocRef, {
+        lastResponseTimestamp: serverTimestamp(),
+        streak: 0,
+    });
 
     toast({
-      title: 'Risposta salvata!',
-      description: `La tua attività è stata registrata.`,
+      title: 'Risposta salvata',
+      description: 'Peccato! Ci vediamo alla prossima sfida.',
       duration: 3000,
     });
   };
+
+  if (cameraOpen) {
+    return (
+      <div className="fixed inset-0 z-20 bg-background flex flex-col justify-center items-center p-4">
+        <video ref={videoRef} className="w-full max-w-lg aspect-video rounded-md" autoPlay muted playsInline />
+        {hasCameraPermission === false && (
+          <Alert variant="destructive" className="mt-4">
+            <AlertTitle>Accesso alla fotocamera richiesto</AlertTitle>
+            <AlertDescription>
+              Per favore consenti l'accesso alla fotocamera per usare questa funzione.
+            </AlertDescription>
+          </Alert>
+        )}
+        <div className="flex items-center gap-4 mt-4">
+          <Button variant="ghost" onClick={() => setCameraOpen(false)}><X className="h-6 w-6" /> Annulla</Button>
+          <Button onClick={takePhoto} className="h-16 w-16 rounded-full" disabled={!hasCameraPermission}>
+            <Camera className="h-8 w-8" />
+          </Button>
+        </div>
+        <canvas ref={canvasRef} className="hidden"></canvas>
+      </div>
+    );
+  }
+
+  if (photo) {
+    return (
+      <div className="h-[calc(100svh-10rem)] flex flex-col justify-center items-center text-center p-4">
+        <img src={photo} alt="Challenge proof" className="w-full max-w-sm rounded-lg mb-4" />
+        <p className="mb-6 font-semibold text-lg">Inviare questa foto come prova?</p>
+        <div className="grid grid-cols-2 gap-4 w-full max-w-xs">
+          <Button variant="outline" onClick={() => setPhoto(null)} disabled={isUploading}>
+            <RefreshCw className="mr-2 h-5 w-5" /> Rifai
+          </Button>
+          <Button onClick={uploadAndSubmit} disabled={isUploading}>
+            {isUploading ? 'Invio...' : <><Send className="mr-2 h-5 w-5" /> Invia</>}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
 
   return (
     <div className="h-[calc(100svh-10rem)] flex flex-col justify-center items-center text-center p-4">
@@ -91,24 +218,24 @@ export default function ResponseButtons({ user }: ResponseButtonsProps) {
             </p>
             <p className="text-xl md:text-2xl font-semibold uppercase text-muted-foreground">Flessioni</p>
           </div>
-          <p className="mb-6 font-semibold text-lg">Hai completato la sfida?</p>
-          <div className="grid grid-cols-2 gap-4 w-full max-w-sm">
-            <Button
-              className="h-14 text-lg font-bold"
-              onClick={() => handleResponse('completed')}
-            >
-              <Check className="mr-2 h-6 w-6" />
-              FATTO
+           <p className="mb-6 font-semibold text-lg">Completa la sfida scattando una foto!</p>
+           <div className="flex flex-col gap-4 w-full max-w-sm">
+             <Button
+                className="h-14 text-lg font-bold"
+                onClick={openCamera}
+              >
+                <Camera className="mr-2 h-6 w-6" />
+                COMPLETA LA SFIDA
+              </Button>
+              <Button
+                variant="secondary"
+                className="h-14 text-lg font-bold"
+                onClick={handleSkip}
+              >
+                <X className="mr-2 h-6 w-6" />
+                PASSO
             </Button>
-            <Button
-              variant="secondary"
-              className="h-14 text-lg font-bold"
-              onClick={() => handleResponse('skipped')}
-            >
-              <X className="mr-2 h-6 w-6" />
-              PASSO
-            </Button>
-          </div>
+           </div>
         </>
       ) : (
         <div className="animate-scale-in">

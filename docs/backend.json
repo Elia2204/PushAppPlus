@@ -51,7 +51,7 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Activity",
       "type": "object",
-      "description": "Represents a single user action (completing or skipping a challenge).",
+      "description": "Represents a single user action (completing a challenge with photo proof).",
       "properties": {
         "id": {
           "type": "string",
@@ -73,9 +73,17 @@
         "action": {
           "type": "string",
           "enum": [
-            "completed",
-            "skipped"
+            "completed"
           ]
+        },
+        "photoUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "URL of the photo proof for the completed challenge."
+        },
+        "challengeText": {
+          "type": "string",
+          "description": "The text of the challenge, e.g., '42 Push-ups'."
         },
         "timestamp": {
           "type": "string",
@@ -89,6 +97,8 @@
         "userName",
         "userAvatar",
         "action",
+        "photoUrl",
+        "challengeText",
         "timestamp"
       ]
     }
@@ -110,7 +120,10 @@
       "schema": {
         "$ref": "#/entities/Activity"
       },
-      "description": "Stores all user activities (challenge completions/skips) for the global feed."
+      "description": "Stores all user activities (challenge completions) for the global feed."
     }
+  },
+  "storage": {
+    "rules": "rules/storage.rules"
   }
 }

@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import ResponseButtons from "@/components/response-buttons";
+import ResponseView from "@/components/response-view";
 import Feed from "@/components/feed";
 import Leaderboard from "@/components/leaderboard";
 import { useUser } from "@/firebase/auth/use-user";
@@ -66,7 +66,7 @@ export default function Home() {
 
       <main className="flex-1 w-full pt-16">
         <div className="w-full">
-          {user && <ResponseButtons user={user} />}
+          {user && <ResponseView user={user} />}
 
           <Tabs defaultValue="feed" className="w-full mt-4">
             <div className="px-4">

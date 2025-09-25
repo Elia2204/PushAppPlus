@@ -15,6 +15,8 @@ export type Activity = {
   userId: string;
   userName: string;
   userAvatar: string;
-  action: 'completed' | 'skipped';
+  action: 'completed';
+  photoUrl: string;
+  challengeText: string;
   timestamp: Timestamp;
 };
