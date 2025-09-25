@@ -1,0 +1,63 @@
+import { users } from '@/lib/data';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Medal, Crown } from 'lucide-react';
+
+export default function Leaderboard() {
+  const sortedUsers = [...users].sort((a, b) => b.score - a.score);
+
+  const getRankIcon = (rank: number) => {
+    if (rank === 0) return <Crown className="h-5 w-5 text-yellow-500" />;
+    if (rank === 1) return <Medal className="h-5 w-5 text-slate-400" />;
+    if (rank === 2) return <Medal className="h-5 w-5 text-yellow-700" />;
+    return <span className="font-mono text-sm text-muted-foreground">{rank + 1}</span>;
+  };
+
+  return (
+    <Card className="shadow-lg">
+      <CardHeader>
+        <CardTitle>Classifica</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-[50px]">#</TableHead>
+              <TableHead>Utente</TableHead>
+              <TableHead className="text-right">Punti</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {sortedUsers.map((user, index) => (
+              <TableRow key={user.id} className={index < 3 ? 'bg-secondary/40' : ''}>
+                <TableCell className="font-medium">
+                  <div className="flex items-center justify-center w-[24px]">
+                    {getRankIcon(index)}
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <div className="flex items-center space-x-3">
+                    <Avatar className="h-8 w-8">
+                       <AvatarImage src={user.avatarUrl} alt={user.name} data-ai-hint="person portrait"/>
+                       <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
+                    </Avatar>
+                    <span className="font-medium">{user.name}</span>
+                  </div>
+                </TableCell>
+                <TableCell className="text-right font-bold text-lg text-primary">{user.score}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}
