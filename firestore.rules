@@ -1,39 +1,36 @@
 /**
- * @fileoverview Firestore Security Rules for PushApp.
- *
- * Core Philosophy:
- * This ruleset enforces a public read, owner-write model for activities and a strict user-ownership model for user profiles.
+ * @file Firestore Security Rules
+ * @description This ruleset enforces a strict user-ownership model for user profiles and allows public read access to activities.
  *
  * Data Structure:
- * - /users/{userId}: Stores public user profiles, with the document ID matching the Firebase Auth UID.
- * - /activities/{activityId}: Stores all user activities (challenge completions) for the global feed.
+ * - /users/{userId}: Stores public user profile data, with the document ID matching the Firebase Auth UID.
+ * - /activities/{activityId}: Stores activity records. These are readable by anyone but only created by authenticated users with valid data.
  *
  * Key Security Decisions:
- * - Activities are publicly readable to support the global feed.
- * - User profiles are only readable and writable by the owning user.
- * - Listing of user profiles is disallowed.
- *
- * Denormalization for Authorization:
- * - The Activity documents include the userId, userName, and userAvatar. This denormalization avoids costly `get()` operations to the user profile when displaying activity feed.
+ * - User profiles are strictly owned and controlled by the authenticated user.
+ * - Activities are publicly readable to facilitate a global feed.
+ * - Listing of user documents is disallowed for privacy.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Grants read access to all users and restricts write access to the owner of the user profile.
+     * @description Controls access to user profile documents.
      * @path /users/{userId}
-     * @allow (get) User with any auth can read any user profile.
-     * @allow (create) User "nkIgtnjV95Yv7skxOMPCoKMo8A73" can create their profile at /users/nkIgtnjV95Yv7skxOMPCoKMo8A73.
-     * @deny (create) User "randomId" cannot create a profile at /users/nkIgtnjV95Yv7skxOMPCoKMo8A73.
-     * @allow (update) User "nkIgtnjV95Yv7skxOMPCoKMo8A73" can update their own profile at /users/nkIgtnjV95Yv7skxOMPCoKMo8A73.
-     * @deny (update) User "randomId" cannot update profile belonging to "nkIgtnjV95Yv7skxOMPCoKMo8A73".
-     * @allow (delete) User "nkIgtnjV95Yv7skxOMPCoKMo8A73" can delete their own profile at /users/nkIgtnjV95Yv7skxOMPCoKMo8A73.
-     * @deny (delete) User "randomId" cannot delete profile belonging to "nkIgtnjV95Yv7skxOMPCoKMo8A73".
-     * @principle Enforces document ownership for writes.
+     * @allow (create) User with UID 'nkIgtnjV95Yv7skxOMPCoKMo8A73' can create their profile.
+     * @deny (create) User with UID 'otherUserId' cannot create profile for 'nkIgtnjV95Yv7skxOMPCoKMo8A73'.
+     * @allow (get) User with UID 'nkIgtnjV95Yv7skxOMPCoKMo8A73' can get their profile.
+     * @deny (get) User with UID 'otherUserId' cannot get profile for 'nkIgtnjV95Yv7skxOMPCoKMo8A73'.
+     * @allow (update) User with UID 'nkIgtnjV95Yv7skxOMPCoKMo8A73' can update their profile.
+     * @deny (update) User with UID 'otherUserId' cannot update profile 'nkIgtnjV95Yv7skxOMPCoKMo8A73'.
+     * @allow (delete) User with UID 'nkIgtnjV95Yv7skxOMPCoKMo8A73' can delete their profile.
+     * @deny (delete) User with UID 'otherUserId' cannot delete profile 'nkIgtnjV95Yv7skxOMPCoKMo8A73'.
+     * @deny (list) No one can list user profiles.
+     * @principle Enforces document ownership for all operations on user profiles and prevents listing.
      */
     match /users/{userId} {
-      allow get: if true;
+      allow get: if isSignedIn() && isOwner(userId);
       allow list: if false;
       allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == userId;
       allow update: if isSignedIn() && isExistingOwner(userId) && request.resource.data.id == resource.data.id;
@@ -41,24 +38,19 @@ service cloud.firestore {
     }
 
     /**
-     * @description Grants public read access and restricts write access to the owner of the activity.
+     * @description Controls access to activity documents.
      * @path /activities/{activityId}
-     * @allow (get) Any user can read any activity.
-     * @allow (list) Any user can list activities.
-     * @allow (create) User "nkIgtnjV95Yv7skxOMPCoKMo8A73" can create an activity with userId matching auth.
-     * @deny (create) User "randomId" cannot create an activity with userId "nkIgtnjV95Yv7skxOMPCoKMo8A73".
-     * @allow (update) User "nkIgtnjV95Yv7skxOMPCoKMo8A73" can update activity they created.
-     * @deny (update) User "randomId" cannot update activity created by "nkIgtnjV95Yv7skxOMPCoKMo8A73".
-     * @allow (delete) User "nkIgtnjV95Yv7skxOMPCoKMo8A73" can delete activity they created.
-     * @deny (delete) User "randomId" cannot delete activity created by "nkIgtnjV95Yv7skxOMPCoKMo8A73".
-     * @principle Enforces public read and owner-only writes for activities.
+     * @allow (get, list) Anyone can read activities.
+     * @allow (create) User with UID 'nkIgtnjV95Yv7skxOMPCoKMo8A73' can create an activity.
+     * @deny (create) User must be signed in to create an activity.
+     * @deny (update) No one can update activities.
+     * @deny (delete) No one can delete activities.
+     * @principle Allows public read access while enforcing ownership for creating and deleting activities.
      */
     match /activities/{activityId} {
-      allow get: if true;
-      allow list: if true;
+      allow get, list: if true;
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if isSignedIn() && isExistingOwnerOfActivity(resource.data.userId);
-      allow delete: if isSignedIn() && isExistingOwnerOfActivity(resource.data.userId);
+      allow update, delete: if false;
     }
   }
 
@@ -73,9 +65,5 @@ service cloud.firestore {
 
   function isExistingOwner(userId) {
     return isOwner(userId) && resource != null;
-  }
-
-    function isExistingOwnerOfActivity(userId) {
-    return request.auth.uid == userId && resource != null;
   }
 }
