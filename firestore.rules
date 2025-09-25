@@ -3,132 +3,123 @@
  *
  * Core Philosophy:
  * This ruleset enforces a user-ownership model for user profiles and responses.
- * Leaderboard entries and push notifications are publicly readable but owner-controlled.
+ * Leaderboard entries and push notifications are publicly readable but only modifiable by authorized users.
  *
  * Data Structure:
- * - /users/{userId}: Stores user profiles, accessible only to the owning user.
- * - /push_notifications/{pushNotificationId}: Stores push notifications, publicly readable, writable by the owner.
- * - /push_notifications/{pushNotificationId}/responses/{responseId}: Stores user responses to notifications, accessible only to the responding user.
- * - /leaderboard_entries/{leaderboardEntryId}: Stores leaderboard entries, publicly readable, writable by the owner.
+ * - /users/{userId}: Stores user profiles, accessible only by the owner.
+ * - /push_notifications/{pushNotificationId}: Stores push notifications, publicly readable.
+ * - /push_notifications/{pushNotificationId}/responses/{responseId}: Stores user responses, accessible only by the owner.
+ * - /leaderboard_entries/{leaderboardEntryId}: Stores leaderboard entries, publicly readable.
  *
  * Key Security Decisions:
- * - Users can only read and write their own profile data.
- * - Push notifications are publicly readable to support the shared feed, but only the creator can modify them.
- * - Users can only create, update, and delete their own responses.
- * - Leaderboard entries are publicly readable, but only the associated user can modify them.
- * - User listing is explicitly denied.
+ * - Users can only create, update, or delete their own profiles.
+ * - Users can only create, update, or delete their own responses to push notifications.
+ * - Leaderboard entries and push notifications are publicly readable.
  *
  * Denormalization for Authorization:
- * - The `Response` entity includes a denormalized `userId` field to simplify authorization checks within the subcollection.
+ * - Responses include a denormalized `userId` to allow direct authorization checks.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Defines the `isSignedIn()` function to check if a user is authenticated.
-     * @principle Authentication is required for most operations.
-     */
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    /**
-     * @description Defines the `isOwner(userId)` function to check if the request is made by the specified user.
-     * @principle Enforces user-based ownership.
-     */
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
-    /**
-     * @description Defines the `isExistingOwner(userId)` function to check if the request is made by the specified user and the document exists.
-     * @principle Ensures document existence before destructive operations.
-     */
-    function isExistingOwner(userId) {
-      return isOwner(userId) && resource != null;
-    }
-
-    /**
-     * @description Enforces that a critical, relational field (`userId`) is immutable on update.
-     * @principle Prevents changes to document ownership.
-     */
-    function isUserIdNotChanged(userId) {
-        return resource.data.userId == userId;
-    }
-
-    /**
-     * @description Rules for managing user profiles.
+     * @description Allows users to manage their own profiles.
      * @path /users/{userId}
-     * @allow (create) User with ID 'user123' creates their profile.
-     * @allow (get) User with ID 'user123' retrieves their profile.
-     * @allow (update) User with ID 'user123' updates their profile.
-     * @allow (delete) User with ID 'user123' deletes their profile.
-     * @deny (create) User with ID 'user123' tries to create a profile for 'user456'.
-     * @deny (get) User with ID 'user123' tries to retrieve the profile of 'user456'.
-     * @principle Enforces document ownership for all operations.
+     * @allow (create) User with matching userId can create their profile.
+     * @allow (get) User with matching userId can get their profile.
+     * @allow (update) User with matching userId can update their profile.
+     * @allow (delete) User with matching userId can delete their profile.
+     * @deny (create) User cannot create a profile with a mismatched userId.
+     * @deny (update) User cannot update a profile with a mismatched userId.
+     * @deny (delete) User cannot delete a profile with a mismatched userId.
+     * @principle Enforces document ownership for user profiles.
      */
     match /users/{userId} {
-      //Disallow listing the /users collection
-      allow list: if false;
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+
       allow get: if isOwner(userId);
+      allow list: if false;
       allow create: if isOwner(userId) && request.resource.data.id == userId;
       allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
       allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Rules for managing push notifications. Public read, owner-only write.
+     * @description Allows anyone to read push notifications.
      * @path /push_notifications/{pushNotificationId}
-     * @allow (get) Any user can retrieve a push notification.
+     * @allow (get) Any user can read push notifications.
      * @allow (list) Any user can list push notifications.
-     * @allow (create) User with ID 'user123' creates a push notification.
-     * @allow (update) User with ID 'user123' updates their push notification.
-     * @allow (delete) User with ID 'user123' deletes their push notification.
-     * @deny (create) User with ID 'user123' tries to create a push notification with authorId != user123.
-     * @deny (update) User with ID 'user123' tries to update a push notification that does not exist.
-     * @principle Public read, owner-only write.
+     * @deny (create) No one can create push notifications via client-side rules.
+     * @deny (update) No one can update push notifications via client-side rules.
+     * @deny (delete) No one can delete push notifications via client-side rules.
+     * @principle Allows public read access to push notifications.
      */
     match /push_notifications/{pushNotificationId} {
       allow get, list: if true;
-      // CRITICAL: Cannot implement owner-only writes. The 'PushNotification' entity is missing an 'ownerId' or 'authorId' field.
-      allow create, update, delete: if false; // TODO: Add owner validation once the schema is updated with an ownership field.
+      allow create, update, delete: if false; // TODO: Add admin-only writes if needed
     }
 
     /**
-     * @description Rules for managing user responses to push notifications.
+     * @description Allows users to manage their own responses to push notifications.
      * @path /push_notifications/{pushNotificationId}/responses/{responseId}
-     * @allow (create) User with ID 'user123' creates a response to a notification.
-     * @allow (get) User with ID 'user123' retrieves their response to a notification.
-     * @allow (update) User with ID 'user123' updates their response to a notification.
-     * @allow (delete) User with ID 'user123' deletes their response to a notification.
-     * @deny (create) User with ID 'user123' tries to create a response for 'user456'.
-     * @deny (get) User with ID 'user123' tries to retrieve the response of 'user456'.
-     * @principle Enforces document ownership for all operations.
+     * @allow (create) User can create a response with matching userId.
+     * @allow (get) User can get their own response.
+     * @allow (update) User can update their own response.
+     * @allow (delete) User can delete their own response.
+     * @deny (create) User cannot create a response with a mismatched userId.
+     * @deny (update) User cannot update a response with a mismatched userId.
+     * @deny (delete) User cannot delete a response with a mismatched userId.
+     * @principle Enforces document ownership for responses.
      */
     match /push_notifications/{pushNotificationId}/responses/{responseId} {
-      allow get, list: if isSignedIn();
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if isExistingOwner(request.resource.data.userId) && isUserIdNotChanged(request.resource.data.userId);
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+       function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+
+      allow get: if isOwner(resource.data.userId);
+      allow list: if false;
+      allow create: if isOwner(request.resource.data.userId);
+      allow update: if isExistingOwner(request.resource.data.userId);
       allow delete: if isExistingOwner(request.resource.data.userId);
     }
 
     /**
-     * @description Rules for managing leaderboard entries. Public read, owner-only write.
+     * @description Allows anyone to read leaderboard entries.
      * @path /leaderboard_entries/{leaderboardEntryId}
-     * @allow (get) Any user can retrieve a leaderboard entry.
+     * @allow (get) Any user can read leaderboard entries.
      * @allow (list) Any user can list leaderboard entries.
-     * @allow (create) User with ID 'user123' creates their leaderboard entry.
-     * @allow (update) User with ID 'user123' updates their leaderboard entry.
-     * @allow (delete) User with ID 'user123' deletes their leaderboard entry.
-     * @deny (create) User with ID 'user123' tries to create a leaderboard entry for 'user456'.
-     * @deny (update) User with ID 'user123' tries to update a leaderboard entry that does not exist.
-     * @principle Public read, owner-only write.
+     * @deny (create) No one can create leaderboard entries via client-side rules.
+     * @deny (update) No one can update leaderboard entries via client-side rules.
+     * @deny (delete) No one can delete leaderboard entries via client-side rules.
+     * @principle Allows public read access to leaderboard entries.
      */
     match /leaderboard_entries/{leaderboardEntryId} {
       allow get, list: if true;
-      // CRITICAL: Cannot implement owner-only writes. The 'LeaderboardEntry' entity is missing an 'ownerId' or 'authorId' field.
-      allow create, update, delete: if false; // TODO: Add owner validation once the schema is updated with an ownership field.
+      allow create, update, delete: if false; // TODO: Add admin-only writes if needed
+    }
+
+    /**
+     * @description Allows anyone to list activities. This was the cause of the original error.
+     * @path /activities
+     * @allow (get) Any user can read activities.
+     * @allow (list) Any user can list activities.
+     * @deny (create) No one can create activities via client-side rules.
+     * @deny (update) No one can update activities via client-side rules.
+     * @deny (delete) No one can delete activities via client-side rules.
+     * @principle Allows public read access to activities.
+     */
+    match /activities {
+      allow get, list: if true;
+      allow create, update, delete: if false;
     }
   }
 }
