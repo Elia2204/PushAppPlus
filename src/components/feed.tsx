@@ -4,23 +4,46 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { formatDistanceToNow } from 'date-fns';
 import { it } from 'date-fns/locale';
 import type { Activity } from '@/lib/types';
-import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, query, orderBy, limit } from 'firebase/firestore';
-import { useFirestore, useMemoFirebase } from '@/firebase';
 import Image from 'next/image';
+import { Timestamp } from 'firebase/firestore';
+
+const MOCK_ACTIVITIES: Activity[] = [
+  {
+    id: '1',
+    userId: 'user1',
+    userName: 'Elena',
+    userAvatar: 'https://i.pravatar.cc/150?u=elena',
+    action: 'completed',
+    photoUrl: 'https://picsum.photos/seed/pushup1/600/600',
+    challengeText: '35 Flessioni',
+    timestamp: Timestamp.fromDate(new Date(Date.now() - 10 * 60 * 1000)), // 10 minutes ago
+  },
+  {
+    id: '2',
+    userId: 'user2',
+    userName: 'Marco',
+    userAvatar: 'https://i.pravatar.cc/150?u=marco',
+    action: 'completed',
+    photoUrl: 'https://picsum.photos/seed/pushup2/600/600',
+    challengeText: '28 Flessioni',
+    timestamp: Timestamp.fromDate(new Date(Date.now() - 55 * 60 * 1000)), // 55 minutes ago
+  },
+  {
+    id: '3',
+    userId: 'user3',
+    userName: 'Giulia',
+    userAvatar: 'https://i.pravatar.cc/150?u=giulia',
+    action: 'completed',
+    photoUrl: 'https://picsum.photos/seed/pushup3/600/600',
+    challengeText: '42 Flessioni',
+    timestamp: Timestamp.fromDate(new Date(Date.now() - 3 * 60 * 60 * 1000)), // 3 hours ago
+  },
+];
+
 
 export default function Feed() {
-  const firestore = useFirestore();
-  
-  const activitiesQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    // Query for completed activities that have a photo
-    return query(collection(firestore, 'activities'), orderBy('timestamp', 'desc'), limit(20));
-  }, [firestore]);
-
-  const { data: feedItems, isLoading } = useCollection<Activity>(activitiesQuery);
-  
-  const completedItems = feedItems?.filter(item => item.action === 'completed' && item.photoUrl);
+  const feedItems = MOCK_ACTIVITIES;
+  const isLoading = false;
 
   if (isLoading) {
     return (
@@ -32,8 +55,8 @@ export default function Feed() {
 
   return (
     <div className="space-y-4 pb-4">
-      {completedItems && completedItems.length > 0 ? (
-        completedItems.map((item) => (
+      {feedItems && feedItems.length > 0 ? (
+        feedItems.map((item) => (
           <Card key={item.id} className="bg-card/80 p-0 overflow-hidden">
              <div className="flex items-center space-x-3 p-3">
               <Avatar className="h-10 w-10">

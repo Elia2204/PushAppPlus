@@ -10,58 +10,48 @@ import {
 } from '@/components/ui/table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Medal, Crown, Flame } from 'lucide-react';
-import type { Activity, UserProfile } from '@/lib/types';
-import { useFirestore, useMemoFirebase } from '@/firebase';
-import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, query, orderBy, limit } from 'firebase/firestore';
+import type { UserProfile } from '@/lib/types';
 import { useMemo } from 'react';
 
-type LeaderboardUser = {
-  userId: string;
-  userName: string;
-  userAvatar: string;
-  score: number;
-  streak: number;
-}
+const MOCK_USERS: (UserProfile & { rank?: number })[] = [
+    {
+      id: 'user3',
+      name: 'Giulia',
+      email: '',
+      avatarUrl: 'https://i.pravatar.cc/150?u=giulia',
+      score: 25,
+      streak: 5,
+    },
+    {
+      id: 'user1',
+      name: 'Elena',
+      email: '',
+      avatarUrl: 'https://i.pravatar.cc/150?u=elena',
+      score: 22,
+      streak: 3,
+    },
+    {
+      id: 'user2',
+      name: 'Marco',
+      email: '',
+      avatarUrl: 'https://i.pravatar.cc/150?u=marco',
+      score: 18,
+      streak: 0,
+    },
+    {
+      id: 'user4',
+      name: 'Leo',
+      email: '',
+      avatarUrl: 'https://i.pravatar.cc/150?u=leo',
+      score: 15,
+      streak: 1,
+    }
+].sort((a, b) => b.score - a.score);
+
 
 export default function Leaderboard() {
-  const firestore = useFirestore();
-
-  const activitiesQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    // We fetch recent activities to build the leaderboard. This is more secure
-    // than querying the whole user collection.
-    return query(collection(firestore, 'activities'), orderBy('timestamp', 'desc'), limit(100));
-  }, [firestore]);
-
-  const { data: activities, isLoading } = useCollection<Activity>(activitiesQuery);
-
-  const users = useMemo(() => {
-    if (!activities) return [];
-
-    const userMap = new Map<string, LeaderboardUser>();
-
-    // This logic is not perfect for a leaderboard but is secure.
-    // It processes the most recent activities to create a user list.
-    // A more robust solution would involve a dedicated 'leaderboard' collection
-    // updated by a server-side function, but this is a secure client-side approach.
-    for (const activity of activities) {
-        if (!userMap.has(activity.userId)) {
-            userMap.set(activity.userId, {
-                userId: activity.userId,
-                userName: activity.userName,
-                userAvatar: activity.userAvatar,
-                score: 0, // Score will be placeholder, real score is on user profile
-                streak: 0, // Streak is also on user profile
-            });
-        }
-    }
-    
-    // A real implementation would need to fetch user profiles securely
-    // for score and streak, but we'll display what we have for now.
-    return Array.from(userMap.values());
-    
-  }, [activities]);
+  const users = MOCK_USERS;
+  const isLoading = false;
 
   const getRankIcon = (rank: number) => {
     if (rank === 0) return <Crown className="h-5 w-5 text-yellow-400" />;
@@ -90,7 +80,7 @@ export default function Leaderboard() {
         </TableHeader>
         <TableBody>
           {users && users.map((user, index) => (
-            <TableRow key={user.userId} className="border-b-border/20">
+            <TableRow key={user.id} className="border-b-border/20">
               <TableCell className="font-medium">
                 <div className="flex items-center justify-center w-[24px]">
                   {getRankIcon(index)}
@@ -99,11 +89,11 @@ export default function Leaderboard() {
               <TableCell>
                 <div className="flex items-center space-x-3">
                   <Avatar className="h-8 w-8">
-                     <AvatarImage src={user.userAvatar} alt={user.userName} />
-                     <AvatarFallback>{user.userName ? user.userName.charAt(0) : 'U'}</AvatarFallback>
+                     <AvatarImage src={user.avatarUrl} alt={user.name} />
+                     <AvatarFallback>{user.name ? user.name.charAt(0) : 'U'}</AvatarFallback>
                   </Avatar>
                   <div className="flex items-center gap-2">
-                    <span className="font-medium text-sm">{user.userName || `User ${user.userId.substring(0,5)}`}</span>
+                    <span className="font-medium text-sm">{user.name || `User ${user.id.substring(0,5)}`}</span>
                     {user.streak > 1 && (
                       <span className="flex items-center gap-1 text-xs text-orange-500 font-semibold">
                         <Flame className="h-4 w-4" /> {user.streak}
