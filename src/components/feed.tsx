@@ -21,54 +21,41 @@ export default function Feed() {
 
   if (isLoading) {
     return (
-      <Card className="shadow-lg bg-card border-border">
-        <CardHeader>
-          <CardTitle>Feed Amici</CardTitle>
-        </CardHeader>
-        <CardContent className="text-center">
-          <p>Caricamento attività...</p>
-        </CardContent>
-      </Card>
+      <div className="text-center py-8">
+        <p className="text-muted-foreground">Caricamento attività...</p>
+      </div>
     );
   }
 
   return (
-    <Card className="shadow-lg bg-card border-border">
-      <CardHeader>
-        <CardTitle>Feed Amici</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <ul className="space-y-4">
-          {feedItems && feedItems.length > 0 ? (
-            feedItems.map((item) => (
-              <li key={item.id} className="flex items-center space-x-4 p-3 bg-card/80 rounded-lg">
-                <Avatar>
-                  <AvatarImage src={item.userAvatar} alt={item.userName} />
-                  <AvatarFallback>{item.userName ? item.userName.charAt(0) : 'A'}</AvatarFallback>
-                </Avatar>
-                <div className="flex-1">
-                  <p className="font-medium">
-                    {item.userName || `User-${item.userId.substring(0,5)}`}{' '}
-                    <span className="font-normal text-muted-foreground">
-                      {item.action === 'completed' ? 'ha completato.' : 'non ha completato.'}
-                    </span>
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    {item.timestamp ? formatDistanceToNow(item.timestamp.toDate(), { addSuffix: true, locale: it }) : 'Poco fa'}
-                  </p>
-                </div>
-                {item.action === 'completed' ? (
-                  <CheckCircle2 className="h-6 w-6 text-green-500" />
-                ) : (
-                  <XCircle className="h-6 w-6 text-destructive" />
-                )}
-              </li>
-            ))
-           ) : (
-            <p className="text-muted-foreground text-center py-4">Nessuna attività recente. Inizia una sfida!</p>
-           )}
-        </ul>
-      </CardContent>
-    </Card>
+    <div className="space-y-2 pb-4">
+      {feedItems && feedItems.length > 0 ? (
+        feedItems.map((item) => (
+          <Card key={item.id} className="bg-card/80 p-3">
+             <div className="flex items-center space-x-4">
+              <Avatar className="h-10 w-10">
+                <AvatarImage src={item.userAvatar} alt={item.userName} />
+                <AvatarFallback>{item.userName ? item.userName.charAt(0) : 'A'}</AvatarFallback>
+              </Avatar>
+              <div className="flex-1">
+                <p className="font-medium text-sm">
+                  {item.userName || `User-${item.userId.substring(0,5)}`}{' '}
+                  <span className="font-normal text-muted-foreground">
+                    {item.action === 'completed' ? 'ha completato la sfida.' : 'non ha completato la sfida.'}
+                  </span>
+                </p>
+              </div>
+               <p className="text-xs text-muted-foreground">
+                  {item.timestamp ? formatDistanceToNow(item.timestamp.toDate(), { addSuffix: true, locale: it }) : 'Poco fa'}
+                </p>
+            </div>
+          </Card>
+        ))
+       ) : (
+        <div className="text-center py-8">
+          <p className="text-muted-foreground">Nessuna attività recente. Inizia una sfida!</p>
+        </div>
+       )}
+    </div>
   );
 }

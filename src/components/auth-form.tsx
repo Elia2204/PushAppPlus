@@ -47,13 +47,11 @@ export function AuthForm() {
     defaultValues: { name: '', email: '', password: '' },
   });
 
-  // Effect to create user profile document in Firestore after sign-up or first Google sign-in
   useEffect(() => {
     if (!auth || !firestore) return;
 
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (user && user.metadata.creationTime === user.metadata.lastSignInTime) {
-        // This is a new user (first sign-in for any provider)
         const userRef = doc(firestore, 'users', user.uid);
         
         const name = user.displayName || registerForm.getValues('name') || `User-${user.uid.substring(0,5)}`;
@@ -65,13 +63,8 @@ export function AuthForm() {
             email: user.email,
             avatarUrl: avatar,
             score: 0,
-            streak: 0, // Initialize streak
+            streak: 0,
         }, { merge: true });
-
-        toast({
-            title: 'Benvenuto!',
-            description: 'Il tuo account è stato creato con successo.',
-        });
       }
     });
 
@@ -82,14 +75,11 @@ export function AuthForm() {
   const onLoginSubmit = (data: z.infer<typeof loginSchema>) => {
     if (!auth) return;
     initiateEmailSignIn(auth, data.email, data.password);
-    toast({ title: 'Accesso in corso...' });
   };
 
   const onRegisterSubmit = (data: z.infer<typeof registerSchema>) => {
     if (!auth) return;
-    // We don't need to update the user's display name here, as the onAuthStateChanged effect will handle profile creation.
     initiateEmailSignUp(auth, data.email, data.password);
-    toast({ title: 'Registrazione in corso...' });
   };
   
   const handleGoogleSignIn = () => {
@@ -105,7 +95,7 @@ export function AuthForm() {
         <TabsTrigger value="register">Registrati</TabsTrigger>
       </TabsList>
       <TabsContent value="login">
-        <div className="rounded-lg border bg-card text-card-foreground shadow-sm p-6">
+        <div className="p-1 pt-4">
           <Form {...loginForm}>
             <form onSubmit={loginForm.handleSubmit(onLoginSubmit)} className="space-y-4">
               <FormField
@@ -115,7 +105,7 @@ export function AuthForm() {
                   <FormItem>
                     <FormLabel>Email</FormLabel>
                     <FormControl>
-                      <Input placeholder="tuamail@esempio.com" {...field} />
+                      <Input autoComplete="email" placeholder="tuamail@esempio.com" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -128,7 +118,7 @@ export function AuthForm() {
                   <FormItem>
                     <FormLabel>Password</FormLabel>
                     <FormControl>
-                      <Input type="password" placeholder="••••••••" {...field} />
+                      <Input type="password" autoComplete="current-password" placeholder="••••••••" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -140,7 +130,7 @@ export function AuthForm() {
         </div>
       </TabsContent>
       <TabsContent value="register">
-        <div className="rounded-lg border bg-card text-card-foreground shadow-sm p-6">
+        <div className="p-1 pt-4">
           <Form {...registerForm}>
             <form onSubmit={registerForm.handleSubmit(onRegisterSubmit)} className="space-y-4">
                <FormField
@@ -150,7 +140,7 @@ export function AuthForm() {
                   <FormItem>
                     <FormLabel>Nome</FormLabel>
                     <FormControl>
-                      <Input placeholder="Il tuo nome" {...field} />
+                      <Input autoComplete="name" placeholder="Il tuo nome" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -163,7 +153,7 @@ export function AuthForm() {
                   <FormItem>
                     <FormLabel>Email</FormLabel>
                     <FormControl>
-                      <Input placeholder="tuamail@esempio.com" {...field} />
+                      <Input autoComplete="email" placeholder="tuamail@esempio.com" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -176,7 +166,7 @@ export function AuthForm() {
                   <FormItem>
                     <FormLabel>Password</FormLabel>
                     <FormControl>
-                      <Input type="password" placeholder="••••••••" {...field} />
+                      <Input type="password" autoComplete="new-password" placeholder="••••••••" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

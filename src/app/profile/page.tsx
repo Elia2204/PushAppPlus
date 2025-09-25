@@ -30,7 +30,6 @@ import {
 } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-
 const profileSchema = z.object({
   name: z.string().min(2, { message: 'Il nome deve contenere almeno 2 caratteri.' }).max(30, { message: 'Il nome non può superare i 30 caratteri.' }),
 });
@@ -81,7 +80,6 @@ export default function ProfilePage() {
     }
   }, [userProfile, form]);
 
-
   const onSubmit = (data: z.infer<typeof profileSchema>) => {
     if (!userDocRef || !userProfile) return;
     
@@ -110,30 +108,30 @@ export default function ProfilePage() {
   if (isLoading || !user) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-background">
-        <p className="text-primary">Caricamento profilo...</p>
+        <p className="text-foreground">Caricamento profilo...</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background">
-       <div className="w-full max-w-md mx-auto p-4 pt-8 md:pt-12">
-        <div className="relative mb-6">
-            <Link href="/" className="absolute left-0 top-1 text-muted-foreground hover:text-primary transition-colors">
+    <div className="min-h-screen bg-background text-foreground">
+       <header className="fixed top-0 left-0 right-0 z-10 flex justify-between items-center h-16 px-4 bg-background/80 backdrop-blur-sm border-b border-border">
+          <Link href="/" className="absolute left-4">
             <ArrowLeft className="h-6 w-6" />
-            </Link>
-            <h1 className="text-center text-2xl font-bold text-foreground">Profilo</h1>
-        </div>
-        
+          </Link>
+          <h1 className="text-xl font-bold text-center w-full">Profilo</h1>
+      </header>
+
+       <div className="w-full max-w-md mx-auto pt-20 p-4">
         <div className="flex flex-col items-center mb-8">
             <Dialog open={isAvatarDialogOpen} onOpenChange={setAvatarDialogOpen}>
             <DialogTrigger asChild>
                 <div className="relative group cursor-pointer mb-4">
-                    <Avatar className="h-24 w-24 border-4 border-primary/50 group-hover:border-primary transition-colors">
+                    <Avatar className="h-24 w-24 border-2 border-border group-hover:border-primary transition-colors">
                     <AvatarImage src={userProfile?.avatarUrl} alt={userProfile?.name} />
                     <AvatarFallback>{userProfile?.name?.charAt(0) || 'U'}</AvatarFallback>
                     </Avatar>
-                    <div className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="absolute inset-0 bg-black/60 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                     <p className="text-white text-xs text-center">Cambia</p>
                     </div>
                 </div>
@@ -156,37 +154,29 @@ export default function ProfilePage() {
             </DialogContent>
             </Dialog>
 
-
             <h2 className="text-center text-3xl font-bold">{userProfile?.name}</h2>
-            <div className="flex items-center gap-6 text-muted-foreground mt-2">
+            <div className="flex items-center gap-6 text-muted-foreground mt-4">
                 <div className="flex flex-col items-center gap-1">
-                    <Crown className="h-6 w-6 text-yellow-400" />
                     <span className="font-bold text-lg text-foreground">{userProfile?.score || 0}</span>
                     <span className="text-xs">Punti</span>
                 </div>
                 <div className="flex flex-col items-center gap-1">
-                    <Flame className="h-6 w-6 text-orange-500" />
                     <span className="font-bold text-lg text-foreground">{userProfile?.streak || 0}</span>
                     <span className="text-xs">Streak</span>
                 </div>
             </div>
         </div>
         
-
         <Tabs defaultValue="activity" className="w-full">
             <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="activity">Le tue attività</TabsTrigger>
+              <TabsTrigger value="activity">Attività</TabsTrigger>
               <TabsTrigger value="settings">Impostazioni</TabsTrigger>
             </TabsList>
             <TabsContent value="settings">
-                <Card className="w-full mt-2">
-                    <CardHeader>
-                        <CardTitle className="text-xl">Impostazioni Profilo</CardTitle>
-                        <CardDescription>Aggiorna le tue informazioni personali.</CardDescription>
-                    </CardHeader>
+                <Card className="w-full mt-2 bg-transparent border-none shadow-none">
                     <Form {...form}>
                         <form onSubmit={form.handleSubmit(onSubmit)}>
-                        <CardContent className="space-y-4">
+                        <CardContent className="space-y-4 p-1 pt-4">
                             <FormField
                             control={form.control}
                             name="name"
@@ -205,7 +195,7 @@ export default function ProfilePage() {
                             <Input value={user.email || 'Nessuna email fornita'} disabled />
                             </FormItem>
                         </CardContent>
-                        <CardFooter>
+                        <CardFooter className="p-1 pt-4">
                             <Button type="submit" className="w-full" disabled={form.formState.isSubmitting || !form.formState.isDirty}>
                             Salva Modifiche
                             </Button>
@@ -215,39 +205,31 @@ export default function ProfilePage() {
                 </Card>
             </TabsContent>
             <TabsContent value="activity">
-                 <Card className="w-full mt-2">
-                    <CardHeader>
-                        <CardTitle className="text-xl">Storico Attività</CardTitle>
-                        <CardDescription>La cronologia delle tue sfide recenti.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <ul className="space-y-4 max-h-96 overflow-y-auto">
-                        {userActivities && userActivities.length > 0 ? (
-                            userActivities.map((item) => (
-                            <li key={item.id} className="flex items-center space-x-4 p-3 bg-card/80 rounded-lg">
-                                {item.action === 'completed' ? (
-                                <CheckCircle2 className="h-6 w-6 text-green-500" />
-                                ) : (
-                                <XCircle className="h-6 w-6 text-destructive" />
-                                )}
-                                <div className="flex-1">
-                                <p className="font-medium">
-                                    <span className="font-normal text-muted-foreground">
-                                    {item.action === 'completed' ? 'Hai completato la sfida.' : 'Non hai completato la sfida.'}
-                                    </span>
+                 <div className="w-full mt-4 space-y-2">
+                    {userActivities && userActivities.length > 0 ? (
+                        userActivities.map((item) => (
+                        <Card key={item.id} className="p-3">
+                            <div className="flex items-center space-x-4">
+                            {item.action === 'completed' ? (
+                                <CheckCircle2 className="h-5 w-5 text-green-500" />
+                            ) : (
+                                <XCircle className="h-5 w-5 text-destructive" />
+                            )}
+                            <div className="flex-1">
+                                <p className="font-medium text-sm">
+                                {item.action === 'completed' ? 'Hai completato la sfida' : 'Non hai completato la sfida'}
                                 </p>
-                                <p className="text-sm text-muted-foreground">
-                                    {item.timestamp ? formatDistanceToNow(item.timestamp.toDate(), { addSuffix: true, locale: it }) : 'Poco fa'}
-                                </p>
-                                </div>
-                            </li>
-                            ))
-                        ) : (
-                            <p className="text-muted-foreground text-center py-4">Nessuna attività registrata.</p>
-                        )}
-                        </ul>
-                    </CardContent>
-                </Card>
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                                {item.timestamp ? formatDistanceToNow(item.timestamp.toDate(), { addSuffix: true, locale: it }) : 'Poco fa'}
+                            </p>
+                            </div>
+                        </Card>
+                        ))
+                    ) : (
+                        <p className="text-muted-foreground text-center py-8">Nessuna attività registrata.</p>
+                    )}
+                 </div>
             </TabsContent>
           </Tabs>
       </div>

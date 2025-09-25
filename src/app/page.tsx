@@ -12,13 +12,6 @@ import { Button } from '@/components/ui/button';
 import { LogOut, User as UserIcon } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
-
 
 export default function Home() {
   const { user, loading: isUserLoading } = useUser();
@@ -27,7 +20,6 @@ export default function Home() {
   const { toast } = useToast();
 
   useEffect(() => {
-    // Only redirect when loading is finished and there is no user.
     if (!isUserLoading && !user) {
       router.push('/login');
     }
@@ -36,11 +28,7 @@ export default function Home() {
   const handleLogout = async () => {
     try {
       await signOut(auth);
-      toast({
-        title: 'Disconnesso',
-        description: 'Sei stato disconnesso con successo.',
-      });
-      // The useEffect above will handle the redirect to /login
+      // No need for a toast, the redirect is enough feedback
     } catch (error) {
        toast({
         variant: "destructive",
@@ -50,77 +38,52 @@ export default function Home() {
     }
   };
 
-  // While loading, or if there is no user (and about to be redirected), show a loading screen.
-  // This prevents the page from flashing briefly before the redirect happens.
   if (isUserLoading || !user) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-background">
-        <p className="text-primary">Caricamento in corso...</p>
+        <p className="text-foreground">Caricamento in corso...</p>
       </div>
     );
   }
 
-  // At this point, loading is finished and the user is authenticated.
   return (
-    <div className="flex flex-col min-h-screen bg-background">
-      <main className="flex-1 w-full max-w-2xl mx-auto px-4 py-8 md:py-12">
-        <header className="flex justify-between items-center mb-8 md:mb-12">
-          <div className="flex flex-col">
-            <h1 className="text-4xl md:text-6xl font-bold tracking-tight text-primary font-headline uppercase">
-              PushApp
-            </h1>
-            <p className="text-muted-foreground mt-1 text-base md:text-lg">
-              La tua sfida quotidiana.
-            </p>
-          </div>
-          <div className="flex items-center space-x-1">
-            <TooltipProvider>
-               <Tooltip>
-                <TooltipTrigger asChild>
-                   <Link href="/profile" passHref>
-                    <Button variant="ghost" size="icon">
-                      <UserIcon className="h-6 w-6 text-muted-foreground hover:text-primary" />
-                    </Button>
-                  </Link>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>Profilo</p>
-                </TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant="ghost" size="icon" onClick={handleLogout}>
-                    <LogOut className="h-6 w-6 text-muted-foreground hover:text-primary" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>Esci</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          </div>
-        </header>
+    <div className="flex flex-col min-h-screen bg-background text-foreground">
+      <header className="fixed top-0 left-0 right-0 z-10 flex justify-between items-center h-16 px-4 bg-background/80 backdrop-blur-sm border-b border-border">
+        <h1 className="text-xl font-bold text-center w-full">
+          PushApp
+        </h1>
+        <div className="absolute right-4 flex items-center space-x-1">
+          <Link href="/profile" passHref>
+            <Button variant="ghost" size="icon">
+              <UserIcon className="h-5 w-5" />
+            </Button>
+          </Link>
+          <Button variant="ghost" size="icon" onClick={handleLogout}>
+            <LogOut className="h-5 w-5" />
+          </Button>
+        </div>
+      </header>
 
+      <main className="flex-1 w-full pt-16">
         <div className="w-full">
           {user && <ResponseButtons user={user} />}
 
-          <Tabs defaultValue="feed" className="w-full mt-8 md:mt-12">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="feed">Feed</TabsTrigger>
-              <TabsTrigger value="leaderboard">Classifica</TabsTrigger>
-            </TabsList>
-            <TabsContent value="feed">
+          <Tabs defaultValue="feed" className="w-full mt-4">
+            <div className="px-4">
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="feed">Feed</TabsTrigger>
+                <TabsTrigger value="leaderboard">Classifica</TabsTrigger>
+              </TabsList>
+            </div>
+            <TabsContent value="feed" className="px-4">
               <Feed />
             </TabsContent>
-            <TabsContent value="leaderboard">
+            <TabsContent value="leaderboard" className="px-4">
               <Leaderboard />
             </TabsContent>
           </Tabs>
         </div>
       </main>
-      <footer className="py-6 text-center text-sm text-muted-foreground">
-        © {new Date().getFullYear()} PushApp. All rights reserved.
-      </footer>
     </div>
   );
 }
