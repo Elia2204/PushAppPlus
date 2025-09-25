@@ -1,21 +1,27 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Check, X } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { Check, X, Dumbbell } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 export default function ResponseButtons() {
   const [responded, setResponded] = useState<'idle' | 'completed' | 'skipped'>('idle');
+  const [pushupCount, setPushupCount] = useState(0);
   const { toast } = useToast();
+
+  useEffect(() => {
+    // Generate a random number of push-ups for the daily challenge
+    // This will only run on the client, after the component has mounted.
+    setPushupCount(Math.floor(Math.random() * 41) + 10); // Random number between 10 and 50
+  }, []);
 
   const handleResponse = (response: 'completed' | 'skipped') => {
     setResponded(response);
     toast({
       title: 'Risposta salvata!',
-      description: `Hai registrato la tua attività.`,
+      description: `La tua attività è stata registrata. Ottimo lavoro!`,
       duration: 3000,
     });
   };
@@ -24,33 +30,44 @@ export default function ResponseButtons() {
     <Card className="overflow-hidden shadow-lg bg-secondary/30 border-secondary">
       <CardHeader>
         <CardTitle className="text-center text-2xl md:text-3xl font-semibold">
-          Hai completato l'attività di oggi?
+          La sfida di oggi
         </CardTitle>
       </CardHeader>
       <CardContent>
         {responded === 'idle' ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Button
-              className="h-32 md:h-40 text-3xl md:text-4xl font-bold transition-transform duration-200 hover:scale-105"
-              onClick={() => handleResponse('completed')}
-            >
-              <Check className="mr-4 h-10 w-10" />
-              FATTO
-            </Button>
-            <Button
-              variant="destructive"
-              className="h-32 md:h-40 text-3xl md:text-4xl font-bold transition-transform duration-200 hover:scale-105"
-              onClick={() => handleResponse('skipped')}
-            >
-              <X className="mr-4 h-10 w-10" />
-              NON FATTO
-            </Button>
+          <div className="text-center">
+            <div className="mb-8">
+              <Dumbbell className="h-16 w-16 mx-auto text-primary mb-4" />
+              <p className="text-xl text-muted-foreground">Oggi devi fare:</p>
+              <p className="text-7xl font-bold text-primary animate-scale-in">
+                {pushupCount}
+              </p>
+              <p className="text-2xl font-headline uppercase text-muted-foreground">Flessioni</p>
+            </div>
+            <p className="mb-6 font-semibold text-lg">Hai completato la sfida?</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Button
+                className="h-24 md:h-32 text-2xl md:text-3xl font-bold transition-transform duration-200 hover:scale-105"
+                onClick={() => handleResponse('completed')}
+              >
+                <Check className="mr-4 h-8 w-8" />
+                SÌ, FATTO!
+              </Button>
+              <Button
+                variant="destructive"
+                className="h-24 md:h-32 text-2xl md:text-3xl font-bold transition-transform duration-200 hover:scale-105"
+                onClick={() => handleResponse('skipped')}
+              >
+                <X className="mr-4 h-8 w-8" />
+                NO, PASSO
+              </Button>
+            </div>
           </div>
         ) : (
           <div className="text-center py-10 animate-scale-in">
-            <h3 className="text-2xl font-bold text-primary">Grazie!</h3>
+            <h3 className="text-2xl font-bold text-primary">Ben fatto!</h3>
             <p className="text-muted-foreground mt-2">
-              La tua risposta è stata registrata. Ci vediamo alla prossima notifica!
+              La tua risposta è stata registrata. Ci vediamo alla prossima sfida!
             </p>
           </div>
         )}
