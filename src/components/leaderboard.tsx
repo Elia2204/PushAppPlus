@@ -11,7 +11,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Medal, Crown } from 'lucide-react';
-import type { User } from '@/lib/types';
+import type { User as UserProfile } from '@/lib/types';
 import { useFirestore, useMemoFirebase } from '@/firebase';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
@@ -25,7 +25,7 @@ export default function Leaderboard() {
     return query(collection(firestore, 'users'), orderBy('score', 'desc'), limit(10));
   }, [firestore]);
 
-  const { data: users, isLoading } = useCollection<User>(usersQuery);
+  const { data: users, isLoading } = useCollection<UserProfile>(usersQuery);
 
 
   const getRankIcon = (rank: number) => {
@@ -74,19 +74,19 @@ export default function Leaderboard() {
                 <TableCell>
                   <div className="flex items-center space-x-3">
                     <Avatar className="h-8 w-8">
-                       <AvatarImage src={user.avatarUrl} alt={user.name} data-ai-hint="person portrait"/>
+                       <AvatarImage src={user.avatarUrl} alt={user.name} />
                        <AvatarFallback>{user.name ? user.name.charAt(0) : 'U'}</AvatarFallback>
                     </Avatar>
                     <span className="font-medium">{user.name || `User ${user.id.substring(0,5)}`}</span>
                   </div>
                 </TableCell>
-                <TableCell className="text-right font-bold text-lg text-primary">{user.score}</TableCell>
+                <TableCell className="text-right font-bold text-lg text-primary">{user.score}</TableCell>              
               </TableRow>
             ))}
           </TableBody>
         </Table>
          {(!users || users.length === 0) && !isLoading && (
-            <p className="text-center text-muted-foreground pt-4">Nessun utente in classifica. Inizia a giocare!</p>
+            <p className="text-center text-muted-foreground py-4">Nessun utente in classifica. Inizia a giocare!</p>
         )}
       </CardContent>
     </Card>

@@ -43,7 +43,7 @@ export default function Feed() {
             feedItems.map((item) => (
               <li key={item.id} className="flex items-center space-x-4 p-3 bg-card/80 rounded-lg">
                 <Avatar>
-                  <AvatarImage src={item.userAvatar} alt={item.userName} data-ai-hint="person portrait"/>
+                  <AvatarImage src={item.userAvatar} alt={item.userName} />
                   <AvatarFallback>{item.userName ? item.userName.charAt(0) : 'A'}</AvatarFallback>
                 </Avatar>
                 <div className="flex-1">
@@ -65,7 +65,7 @@ export default function Feed() {
               </li>
             ))
            ) : (
-            <p className="text-muted-foreground text-center">Nessuna attività recente. Inizia una sfida!</p>
+            <p className="text-muted-foreground text-center py-4">Nessuna attività recente. Inizia una sfida!</p>
            )}
         </ul>
       </CardContent>

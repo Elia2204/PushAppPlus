@@ -49,14 +49,16 @@ export function AuthForm() {
 
   // Effect to create user profile document in Firestore after sign-up or first Google sign-in
   useEffect(() => {
+    if (!auth || !firestore) return;
+
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (user && user.metadata.creationTime === user.metadata.lastSignInTime) {
-        // This is a new user (first sign-in)
+        // This is a new user (first sign-in for any provider)
         const userRef = doc(firestore, 'users', user.uid);
         
-        // Determine the name and avatar. For Google, it comes from the user profile.
-        // For email, it comes from the registration form.
+        // Use display name from provider, or form for email, or a fallback.
         const name = user.displayName || registerForm.getValues('name') || `User-${user.uid.substring(0,5)}`;
+        // Use photo URL from provider, or a fallback avatar.
         const avatar = user.photoURL || `https://i.pravatar.cc/150?u=${user.uid}`;
         
         setDocumentNonBlocking(userRef, {
@@ -65,7 +67,7 @@ export function AuthForm() {
             email: user.email,
             avatarUrl: avatar,
             score: 0,
-        }, { merge: true });
+        }, { merge: true }); // Use merge to be safe, though it's a new user.
 
         toast({
             title: 'Benvenuto!',
@@ -79,16 +81,19 @@ export function AuthForm() {
 
 
   const onLoginSubmit = (data: z.infer<typeof loginSchema>) => {
+    if (!auth) return;
     initiateEmailSignIn(auth, data.email, data.password);
     toast({ title: 'Accesso in corso...' });
   };
 
   const onRegisterSubmit = (data: z.infer<typeof registerSchema>) => {
+    if (!auth) return;
     initiateEmailSignUp(auth, data.email, data.password);
     toast({ title: 'Registrazione in corso...' });
   };
   
   const handleGoogleSignIn = () => {
+    if (!auth) return;
     initiateGoogleSignIn(auth);
     toast({ title: 'Accesso con Google in corso...' });
   }
