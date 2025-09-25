@@ -10,10 +10,6 @@ import {
 } from '@/components/ui/table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Crown, Flame, Medal } from 'lucide-react';
-import type { Activity, UserProfile } from '@/lib/types';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, limit, doc, getDoc } from 'firebase/firestore';
-import { useMemo, useState, useEffect } from 'react';
 import Link from 'next/link';
 
 type LeaderboardUser = {
@@ -24,68 +20,17 @@ type LeaderboardUser = {
   streak: number; 
 };
 
+// Dati statici di esempio
+const MOCK_USERS: LeaderboardUser[] = [
+    { id: '1', name: 'Elia', avatarUrl: 'https://i.pravatar.cc/150?u=elia', score: 102, streak: 12 },
+    { id: '2', name: 'Chiara', avatarUrl: 'https://i.pravatar.cc/150?u=chiara', score: 98, streak: 8 },
+    { id: '3', name: 'Marco', avatarUrl: 'https://i.pravatar.cc/150?u=marco', score: 85, streak: 3 },
+    { id: '4', name: 'Sara', avatarUrl: 'https://i.pravatar.cc/150?u=sara', score: 72, streak: 0 },
+    { id: '5', name: 'Luca', avatarUrl: 'https://i.pravatar.cc/150?u=luca', score: 66, streak: 5 },
+];
+
+
 export default function Leaderboard() {
-  const firestore = useFirestore();
-  const [leaderboardData, setLeaderboardData] = useState<LeaderboardUser[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
-  const activitiesQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return query(collection(firestore, 'activities'), orderBy('timestamp', 'desc'), limit(100));
-  }, [firestore]);
-
-  const { data: activities, isLoading: isLoadingActivities } = useCollection<Activity>(activitiesQuery);
-
-  useEffect(() => {
-    const generateLeaderboard = async () => {
-      if (!activities || !firestore) return;
-
-      const userScores: { [key: string]: { score: number; docId: string } } = {};
-      
-      // First pass: calculate scores
-      activities.forEach(activity => {
-        if (activity.action === 'completed') {
-          if (!userScores[activity.userId]) {
-            userScores[activity.userId] = { score: 0, docId: activity.id };
-          }
-          userScores[activity.userId].score += 1;
-        }
-      });
-      
-      // Second pass: fetch up-to-date user profiles
-      const userPromises = Object.keys(userScores).map(async (userId) => {
-        const userRef = doc(firestore, 'users', userId);
-        try {
-            const userSnap = await getDoc(userRef);
-            if (userSnap.exists()) {
-                const userData = userSnap.data() as UserProfile;
-                return {
-                    id: userId,
-                    name: userData.name,
-                    avatarUrl: userData.avatarUrl,
-                    score: userScores[userId].score,
-                    streak: userData.streak || 0,
-                };
-            }
-        } catch (error) {
-            console.error(`Failed to fetch profile for user ${userId}`, error);
-        }
-        return null; // Return null if user doesn't exist or on error
-      });
-
-      const users = (await Promise.all(userPromises)).filter(Boolean) as LeaderboardUser[];
-      
-      users.sort((a, b) => b.score - a.score);
-      
-      setLeaderboardData(users);
-      setIsLoading(false);
-    };
-
-    if (!isLoadingActivities) {
-        generateLeaderboard();
-    }
-  }, [activities, firestore, isLoadingActivities]);
-
   const getRankIcon = (rank: number) => {
     if (rank === 0) return <Crown className="h-5 w-5 text-yellow-400" />;
     if (rank === 1) return <Medal className="h-5 w-5 text-slate-400" />;
@@ -93,14 +38,6 @@ export default function Leaderboard() {
     return <span className="font-mono text-sm text-muted-foreground">{rank + 1}</span>;
   };
   
-  if (isLoading) {
-    return (
-      <div className="text-center py-8">
-        <p className="text-muted-foreground">Caricamento classifica...</p>
-      </div>
-    );
-  }
-
   return (
     <>
       <Table>
@@ -112,7 +49,7 @@ export default function Leaderboard() {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {leaderboardData && leaderboardData.map((user, index) => (
+          {MOCK_USERS.map((user, index) => (
             <TableRow key={user.id} className="border-b-border/20">
               <TableCell className="font-medium">
                 <div className="flex items-center justify-center w-[24px]">
@@ -142,7 +79,7 @@ export default function Leaderboard() {
           ))}
         </TableBody>
       </Table>
-       {(!leaderboardData || leaderboardData.length === 0) && !isLoading && (
+       {(!MOCK_USERS || MOCK_USERS.length === 0) && (
           <p className="text-center text-muted-foreground py-8">Nessun utente in classifica. Inizia a giocare!</p>
       )}
     </>

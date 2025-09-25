@@ -36,38 +36,8 @@ const AVATAR_COUNT = 15;
 const avatars = Array.from({ length: AVATAR_COUNT }, (_, i) => `https://i.pravatar.cc/150?u=person${i}`);
 
 function UserActivityFeed({ userId }: { userId: string }) {
-    const firestore = useFirestore();
-
-    const activitiesQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return query(collection(firestore, 'activities'), where('userId', '==', userId), orderBy('timestamp', 'desc'));
-    }, [firestore, userId]);
-
-    const { data: activities, isLoading } = useCollection<Activity>(activitiesQuery);
-
-    if (isLoading) {
-        return <p className="text-center text-muted-foreground mt-4">Caricamento attività...</p>;
-    }
-
-    if (!activities || activities.length === 0) {
-        return <p className="text-center text-muted-foreground mt-4">Nessuna attività registrata.</p>;
-    }
-
-    return (
-        <div className="grid grid-cols-3 gap-1 mt-4">
-            {activities.map(activity => (
-                <div key={activity.id} className="relative aspect-square w-full bg-muted rounded-md overflow-hidden">
-                    <Image
-                        src={activity.photoUrl}
-                        alt={activity.challengeText}
-                        fill
-                        className="object-cover"
-                        sizes="(max-width: 768px) 33vw, 150px"
-                    />
-                </div>
-            ))}
-        </div>
-    );
+    // Temporaneamente disabilitato per evitare errori di permessi
+    return <p className="text-center text-muted-foreground mt-4">La cronologia delle attività è temporaneamente non disponibile.</p>;
 }
 
 export default function ProfilePage() {
