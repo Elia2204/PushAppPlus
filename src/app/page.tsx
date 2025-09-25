@@ -11,6 +11,13 @@ import { getAuth, signOut } from "firebase/auth";
 import { Button } from '@/components/ui/button';
 import { LogOut } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+
 
 export default function Home() {
   const { user, isUserLoading } = useUser();
@@ -25,14 +32,23 @@ export default function Home() {
   }, [user, isUserLoading, router]);
 
   const handleLogout = async () => {
-    await signOut(auth);
-    toast({
-      title: 'Disconnesso',
-      description: 'Sei stato disconnesso con successo.',
-    });
-    router.push('/login');
+    try {
+      await signOut(auth);
+      toast({
+        title: 'Disconnesso',
+        description: 'Sei stato disconnesso con successo.',
+      });
+      // The useEffect above will handle the redirect to /login
+    } catch (error) {
+       toast({
+        variant: "destructive",
+        title: 'Errore',
+        description: 'Impossibile disconnettersi.',
+      });
+    }
   };
 
+  // While loading, or if no user (and waiting for redirect), show a loading screen.
   if (isUserLoading || !user) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-background">
@@ -41,6 +57,7 @@ export default function Home() {
     );
   }
 
+  // At this point, user is loaded and authenticated
   return (
     <div className="flex flex-col min-h-screen bg-background">
       <main className="flex-1 w-full max-w-2xl mx-auto px-4 py-8 md:py-12">
@@ -91,5 +108,3 @@ export default function Home() {
     </div>
   );
 }
-
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';

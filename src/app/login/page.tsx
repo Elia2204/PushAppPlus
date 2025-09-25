@@ -14,6 +14,7 @@ export default function LoginPage() {
     }
   }, [user, isUserLoading, router]);
 
+  // While loading, or if a user is already logged in (and we're waiting for redirect), show a loading screen.
   if (isUserLoading || user) {
      return (
       <div className="flex items-center justify-center min-h-screen bg-background">
@@ -22,6 +23,7 @@ export default function LoginPage() {
     );
   }
 
+  // At this point, the user is not logged in and the state is not loading.
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
        <div className="w-full max-w-md">
