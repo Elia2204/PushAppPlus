@@ -8,15 +8,6 @@ import type { Activity } from '@/lib/types';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, query, orderBy, limit, Timestamp } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase } from '@/firebase';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
-
-// Placeholder data
-const placeholderFeed: Activity[] = [
-  { id: '1', userId: '1', userName: 'Andrea', userAvatar: PlaceHolderImages.find(p => p.id === 'andrea-avatar')?.imageUrl || '', action: 'completed', timestamp: Timestamp.fromMillis(Date.now() - 60000 * 5) },
-  { id: '2', userId: '2', userName: 'Beatrice', userAvatar: PlaceHolderImages.find(p => p.id === 'beatrice-avatar')?.imageUrl || '', action: 'skipped', timestamp: Timestamp.fromMillis(Date.now() - 60000 * 12) },
-  { id: '3', userId: '3', userName: 'Carlo', userAvatar: PlaceHolderImages.find(p => p.id === 'carlo-avatar')?.imageUrl || '', action: 'completed', timestamp: Timestamp.fromMillis(Date.now() - 60000 * 30) },
-];
-
 
 export default function Feed() {
   const firestore = useFirestore();
@@ -26,11 +17,9 @@ export default function Feed() {
     return query(collection(firestore, 'activities'), orderBy('timestamp', 'desc'), limit(20));
   }, [firestore]);
 
-  const { data: feedItems, isLoading, error } = useCollection<Activity>(activitiesQuery);
+  const { data: feedItems, isLoading } = useCollection<Activity>(activitiesQuery);
 
-  const displayItems = error || !feedItems ? placeholderFeed : feedItems;
-
-  if (isLoading && !feedItems) {
+  if (isLoading) {
     return (
       <Card className="shadow-lg bg-card border-border">
         <CardHeader>
@@ -50,8 +39,8 @@ export default function Feed() {
       </CardHeader>
       <CardContent>
         <ul className="space-y-4">
-          {displayItems && displayItems.length > 0 ? (
-            displayItems.map((item) => (
+          {feedItems && feedItems.length > 0 ? (
+            feedItems.map((item) => (
               <li key={item.id} className="flex items-center space-x-4 p-3 bg-card/80 rounded-lg">
                 <Avatar>
                   <AvatarImage src={item.userAvatar} alt={item.userName} data-ai-hint="person portrait"/>

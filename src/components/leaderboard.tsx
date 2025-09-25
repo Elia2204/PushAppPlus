@@ -15,16 +15,6 @@ import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
 import { useFirestore, useMemoFirebase } from '@/firebase';
 import type { User } from '@/lib/types';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
-
-// Placeholder data
-const placeholderUsers: User[] = [
-  { id: '1', name: 'Andrea', avatarUrl: PlaceHolderImages.find(p => p.id === 'andrea-avatar')?.imageUrl || '', score: 125 },
-  { id: '2', name: 'Beatrice', avatarUrl: PlaceHolderImages.find(p => p.id === 'beatrice-avatar')?.imageUrl || '', score: 110 },
-  { id: '3', name: 'Carlo', avatarUrl: PlaceHolderImages.find(p => p.id === 'carlo-avatar')?.imageUrl || '', score: 95 },
-  { id: '4', name: 'Diana', avatarUrl: PlaceHolderImages.find(p => p.id === 'diana-avatar')?.imageUrl || '', score: 80 },
-  { id: '5', name: 'Elena', avatarUrl: PlaceHolderImages.find(p => p.id === 'elena-avatar')?.imageUrl || '', score: 65 },
-];
 
 export default function Leaderboard() {
   const firestore = useFirestore();
@@ -34,9 +24,7 @@ export default function Leaderboard() {
     return query(collection(firestore, 'users'), orderBy('score', 'desc'), limit(10));
   }, [firestore]);
   
-  const { data: users, isLoading, error } = useCollection<User>(usersQuery);
-
-  const displayUsers = error || !users ? placeholderUsers : users;
+  const { data: users, isLoading } = useCollection<User>(usersQuery);
 
   const getRankIcon = (rank: number) => {
     if (rank === 0) return <Crown className="h-5 w-5 text-yellow-400" />;
@@ -45,7 +33,7 @@ export default function Leaderboard() {
     return <span className="font-mono text-sm text-muted-foreground">{rank + 1}</span>;
   };
 
-  if (isLoading && !users) {
+  if (isLoading) {
     return (
       <Card className="shadow-lg bg-card border-border">
         <CardHeader>
@@ -73,7 +61,7 @@ export default function Leaderboard() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {displayUsers.map((user, index) => (
+            {users && users.map((user, index) => (
               <TableRow key={user.id} className={index < 3 ? 'bg-accent/20' : ''}>
                 <TableCell className="font-medium">
                   <div className="flex items-center justify-center w-[24px]">

@@ -9,8 +9,9 @@ import { useUser } from "@/firebase/auth/use-user";
 import { useEffect } from "react";
 import { getAuth, signOut } from "firebase/auth";
 import { Button } from '@/components/ui/button';
-import { LogOut } from 'lucide-react';
+import { LogOut, User as UserIcon } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import Link from 'next/link';
 import {
   Tooltip,
   TooltipContent,
@@ -73,18 +74,32 @@ export default function Home() {
               La tua sfida quotidiana.
             </p>
           </div>
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon" onClick={handleLogout}>
-                  <LogOut className="h-6 w-6 text-muted-foreground hover:text-primary" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>Esci</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+          <div className="flex items-center space-x-2">
+            <TooltipProvider>
+               <Tooltip>
+                <TooltipTrigger asChild>
+                   <Link href="/profile" passHref>
+                    <Button variant="ghost" size="icon">
+                      <UserIcon className="h-6 w-6 text-muted-foreground hover:text-primary" />
+                    </Button>
+                  </Link>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>Profilo</p>
+                </TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button variant="ghost" size="icon" onClick={handleLogout}>
+                    <LogOut className="h-6 w-6 text-muted-foreground hover:text-primary" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>Esci</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          </div>
         </header>
 
         <div className="w-full">
