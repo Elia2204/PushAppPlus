@@ -9,12 +9,15 @@ export default function LoginPage() {
   const router = useRouter();
 
   useEffect(() => {
+    // Solo quando il caricamento è finito e l'utente esiste, reindirizza.
     if (!isUserLoading && user) {
       router.push('/');
     }
   }, [user, isUserLoading, router]);
 
-  // While loading, or if a user is already logged in (and we're waiting for redirect), show a loading screen.
+  // Mostra il caricamento finché lo stato non è definito.
+  // Se l'utente è già loggato, la schermata di caricamento persisterà
+  // fino a quando l'useEffect non completerà il reindirizzamento.
   if (isUserLoading || user) {
      return (
       <div className="flex items-center justify-center min-h-screen bg-background">
@@ -23,7 +26,8 @@ export default function LoginPage() {
     );
   }
 
-  // At this point, the user is not logged in and the state is not loading.
+  // A questo punto, il caricamento è finito e l'utente non è loggato.
+  // Mostra il modulo di login.
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
        <div className="w-full max-w-md">
