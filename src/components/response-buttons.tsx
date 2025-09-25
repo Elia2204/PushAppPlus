@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Check, X, Dumbbell } from 'lucide-react';
@@ -19,14 +19,20 @@ export default function ResponseButtons({ user }: ResponseButtonsProps) {
   const { toast } = useToast();
   const firestore = useFirestore();
 
-  const userDocRef = doc(firestore, 'users', user.uid);
+  const userDocRef = useMemo(() => {
+    if (!firestore || !user?.uid) return null;
+    return doc(firestore, 'users', user.uid);
+  }, [firestore, user?.uid]);
+  
   const { data: userData } = useDoc(userDocRef);
 
   useEffect(() => {
+    // This should only run on the client, after hydration
     setPushupCount(Math.floor(Math.random() * 41) + 10);
   }, []);
 
   const handleResponse = (response: 'completed' | 'skipped') => {
+    if (!userDocRef) return;
     setResponded(response);
 
     const activitiesCollection = collection(firestore, 'activities');
