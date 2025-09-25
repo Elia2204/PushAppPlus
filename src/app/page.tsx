@@ -4,23 +4,24 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ResponseButtons from "@/components/response-buttons";
 import Feed from "@/components/feed";
 import Leaderboard from "@/components/leaderboard";
-import { useUser } from "@/firebase";
+import { useUser } from "@/firebase/auth/use-user";
 import { useEffect } from "react";
 import { getAuth, onAuthStateChanged, signInAnonymously } from "firebase/auth";
 
 export default function Home() {
-  const { user, loading } = useUser();
+  const { user, isUserLoading } = useUser();
 
   useEffect(() => {
     const auth = getAuth();
-    onAuthStateChanged(auth, async (user) => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (!user) {
         await signInAnonymously(auth);
       }
     });
+    return () => unsubscribe();
   }, []);
 
-  if (loading) {
+  if (isUserLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <p>Loading...</p>
@@ -49,7 +50,7 @@ export default function Home() {
               <TabsTrigger value="leaderboard">Classifica</TabsTrigger>
             </TabsList>
             <TabsContent value="feed">
-              <Feed />
+              {user && <Feed />}
             </TabsContent>
             <TabsContent value="leaderboard">
               <Leaderboard />

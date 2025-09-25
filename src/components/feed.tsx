@@ -4,17 +4,17 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { it } from 'date-fns/locale';
-import { useCollection } from '@/firebase';
+import { useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { Activity } from '@/lib/types';
 
 export default function Feed() {
   const firestore = useFirestore();
-  const q = query(collection(firestore, 'activities'), orderBy('timestamp', 'desc'), limit(10));
-  const { data: feedItems, loading } = useCollection<Activity>(q);
+  const q = useMemoFirebase(() => query(collection(firestore, 'activities'), orderBy('timestamp', 'desc'), limit(10)), [firestore]);
+  const { data: feedItems, isLoading } = useCollection<Activity>(q);
 
-  if (loading) {
+  if (isLoading) {
     return (
       <Card className="shadow-lg bg-secondary/30 border-secondary">
         <CardHeader>
@@ -48,7 +48,7 @@ export default function Feed() {
                   </span>
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  {formatDistanceToNow(item.timestamp.toDate(), { addSuffix: true, locale: it })}
+                  {item.timestamp ? formatDistanceToNow(item.timestamp.toDate(), { addSuffix: true, locale: it }) : 'Poco fa'}
                 </p>
               </div>
               {item.action === 'completed' ? (

@@ -5,9 +5,10 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Check, X, Dumbbell } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { useFirestore, useDoc, useUser } from '@/firebase';
-import { doc, setDoc, serverTimestamp, increment } from 'firebase/firestore';
+import { useFirestore, useDoc } from '@/firebase';
+import { doc, setDoc, serverTimestamp, increment, collection, addDoc } from 'firebase/firestore';
 import type { User as FirebaseUser } from 'firebase/auth';
+import { addDocumentNonBlocking, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 
 type ResponseButtonsProps = {
     user: FirebaseUser;
@@ -26,10 +27,10 @@ export default function ResponseButtons({ user }: ResponseButtonsProps) {
     setPushupCount(Math.floor(Math.random() * 41) + 10);
   }, []);
 
-  const handleResponse = async (response: 'completed' | 'skipped') => {
+  const handleResponse = (response: 'completed' | 'skipped') => {
     setResponded(response);
 
-    const activityRef = doc(collection(firestore, 'activities'));
+    const activitiesCollection = collection(firestore, 'activities');
     
     const activityData = {
         userId: user.uid,
@@ -39,19 +40,21 @@ export default function ResponseButtons({ user }: ResponseButtonsProps) {
         timestamp: serverTimestamp(),
     };
 
-    await setDoc(activityRef, activityData);
+    addDocumentNonBlocking(activitiesCollection, activityData);
     
     if (response === 'completed') {
-        await setDoc(userDocRef, { score: increment(1) }, { merge: true });
+        updateDocumentNonBlocking(userDocRef, { score: increment(1) });
     }
 
     // Create a default user profile if it doesn't exist
     if (!userData) {
       const name = `User ${user.uid.substring(0, 5)}`;
-      await setDoc(userDocRef, {
+      const score = response === 'completed' ? 1 : 0;
+      setDocumentNonBlocking(userDocRef, {
         name,
         avatarUrl: `https://i.pravatar.cc/150?u=${user.uid}`,
-        score: response === 'completed' ? 1 : 0
+        score,
+        id: user.uid,
       }, { merge: true });
     }
 

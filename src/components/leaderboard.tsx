@@ -11,7 +11,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Medal, Crown } from 'lucide-react';
-import { useCollection } from '@/firebase';
+import { useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { User } from '@/lib/types';
@@ -19,8 +19,8 @@ import { User } from '@/lib/types';
 
 export default function Leaderboard() {
   const firestore = useFirestore();
-  const q = query(collection(firestore, 'users'), orderBy('score', 'desc'), limit(10));
-  const { data: users, loading } = useCollection<User>(q);
+  const q = useMemoFirebase(() => query(collection(firestore, 'users'), orderBy('score', 'desc'), limit(10)), [firestore]);
+  const { data: users, isLoading } = useCollection<User>(q);
 
   const getRankIcon = (rank: number) => {
     if (rank === 0) return <Crown className="h-5 w-5 text-yellow-400" />;
@@ -29,7 +29,7 @@ export default function Leaderboard() {
     return <span className="font-mono text-sm text-muted-foreground">{rank + 1}</span>;
   };
 
-  if (loading) {
+  if (isLoading) {
     return (
       <Card className="shadow-lg bg-secondary/30 border-secondary">
         <CardHeader>
