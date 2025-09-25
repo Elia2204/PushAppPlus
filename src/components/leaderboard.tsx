@@ -17,16 +17,18 @@ import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
 
 
+const MOCK_USERS: UserProfile[] = [
+  { id: '1', name: 'Alex', email: '', avatarUrl: 'https://i.pravatar.cc/150?u=alex', score: 125, streak: 15 },
+  { id: '2', name: 'Maria', email: '', avatarUrl: 'https://i.pravatar.cc/150?u=maria', score: 110, streak: 8 },
+  { id: '3', name: 'Leo', email: '', avatarUrl: 'https://i.pravatar.cc/150?u=leo', score: 95, streak: 0 },
+  { id: '4', name: 'Giulia', email: '', avatarUrl: 'https://i.pravatar.cc/150?u=giulia', score: 80, streak: 3 },
+  { id: '5', name: 'Marco', email: '', avatarUrl: 'https://i.pravatar.cc/150?u=marco', score: 72, streak: 0 },
+];
+
+
 export default function Leaderboard() {
-  const firestore = useFirestore();
-
-  const usersQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return query(collection(firestore, 'users'), orderBy('score', 'desc'), limit(10));
-  }, [firestore]);
-
-  const { data: users, isLoading } = useCollection<UserProfile>(usersQuery);
-
+  const users = MOCK_USERS;
+  const isLoading = false;
 
   const getRankIcon = (rank: number) => {
     if (rank === 0) return <Crown className="h-5 w-5 text-yellow-400" />;
