@@ -15,14 +15,14 @@ export default function Leaderboard() {
   const sortedUsers = [...users].sort((a, b) => b.score - a.score);
 
   const getRankIcon = (rank: number) => {
-    if (rank === 0) return <Crown className="h-5 w-5 text-yellow-500" />;
-    if (rank === 1) return <Medal className="h-5 w-5 text-slate-400" />;
-    if (rank === 2) return <Medal className="h-5 w-5 text-yellow-700" />;
+    if (rank === 0) return <Crown className="h-5 w-5 text-yellow-400" />;
+    if (rank === 1) return <Medal className="h-5 w-5 text-slate-300" />;
+    if (rank === 2) return <Medal className="h-5 w-5 text-orange-400" />;
     return <span className="font-mono text-sm text-muted-foreground">{rank + 1}</span>;
   };
 
   return (
-    <Card className="shadow-lg">
+    <Card className="shadow-lg bg-secondary/30 border-secondary">
       <CardHeader>
         <CardTitle>Classifica</CardTitle>
       </CardHeader>
@@ -37,7 +37,7 @@ export default function Leaderboard() {
           </TableHeader>
           <TableBody>
             {sortedUsers.map((user, index) => (
-              <TableRow key={user.id} className={index < 3 ? 'bg-secondary/40' : ''}>
+              <TableRow key={user.id} className={index < 3 ? 'bg-background/40' : ''}>
                 <TableCell className="font-medium">
                   <div className="flex items-center justify-center w-[24px]">
                     {getRankIcon(index)}
@@ -52,7 +52,7 @@ export default function Leaderboard() {
                     <span className="font-medium">{user.name}</span>
                   </div>
                 </TableCell>
-                <TableCell className="text-right font-bold text-lg">{user.score}</TableCell>
+                <TableCell className="text-right font-bold text-lg text-primary">{user.score}</TableCell>
               </TableRow>
             ))}
           </TableBody>

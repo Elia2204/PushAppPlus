@@ -21,9 +21,9 @@ export default function ResponseButtons() {
   };
 
   return (
-    <Card className="overflow-hidden shadow-lg">
+    <Card className="overflow-hidden shadow-lg bg-secondary/30 border-secondary">
       <CardHeader>
-        <CardTitle className="text-center text-xl md:text-2xl font-semibold">
+        <CardTitle className="text-center text-2xl md:text-3xl font-semibold">
           Hai completato l'attività di oggi?
         </CardTitle>
       </CardHeader>
@@ -31,19 +31,19 @@ export default function ResponseButtons() {
         {responded === 'idle' ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Button
-              className="h-28 md:h-32 text-2xl md:text-3xl font-bold transition-transform duration-200 hover:scale-105"
+              className="h-32 md:h-40 text-3xl md:text-4xl font-bold transition-transform duration-200 hover:scale-105"
               onClick={() => handleResponse('completed')}
             >
-              <Check className="mr-3 h-8 w-8" />
-              HO FATTO
+              <Check className="mr-4 h-10 w-10" />
+              FATTO
             </Button>
             <Button
               variant="destructive"
-              className="h-28 md:h-32 text-2xl md:text-3xl font-bold transition-transform duration-200 hover:scale-105"
+              className="h-32 md:h-40 text-3xl md:text-4xl font-bold transition-transform duration-200 hover:scale-105"
               onClick={() => handleResponse('skipped')}
             >
-              <X className="mr-3 h-8 w-8" />
-              NON HO FATTO
+              <X className="mr-4 h-10 w-10" />
+              NON FATTO
             </Button>
           </div>
         ) : (

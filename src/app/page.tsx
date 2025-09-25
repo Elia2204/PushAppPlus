@@ -9,7 +9,7 @@ export default function Home() {
       <main className="flex-1">
         <div className="container mx-auto px-4 py-8 md:py-12">
           <header className="text-center mb-8 md:mb-12">
-            <h1 className="text-4xl md:text-5xl font-bold tracking-tight text-primary font-headline">
+            <h1 className="text-5xl md:text-7xl font-bold tracking-tight text-primary font-headline uppercase">
               PushApp
             </h1>
             <p className="text-muted-foreground mt-2 text-lg">
@@ -17,7 +17,7 @@ export default function Home() {
             </p>
           </header>
 
-          <div className="max-w-3xl mx-auto">
+          <div className="max-w-5xl mx-auto">
             <ResponseButtons />
 
             <Tabs defaultValue="feed" className="w-full mt-8 md:mt-12">

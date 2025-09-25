@@ -8,14 +8,14 @@ import { it } from 'date-fns/locale';
 
 export default function Feed() {
   return (
-    <Card className="shadow-lg">
+    <Card className="shadow-lg bg-secondary/30 border-secondary">
       <CardHeader>
         <CardTitle>Feed Amici</CardTitle>
       </CardHeader>
       <CardContent>
         <ul className="space-y-4">
           {feedItems.map((item) => (
-            <li key={item.id} className="flex items-center space-x-4 p-3 bg-secondary/30 rounded-lg">
+            <li key={item.id} className="flex items-center space-x-4 p-3 bg-background/40 rounded-lg">
               <Avatar>
                 <AvatarImage src={item.user.avatarUrl} alt={item.user.name} data-ai-hint="person portrait"/>
                 <AvatarFallback>{item.user.name.charAt(0)}</AvatarFallback>
