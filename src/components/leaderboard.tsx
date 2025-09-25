@@ -11,20 +11,20 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Medal, Crown } from 'lucide-react';
-import { useCollection } from '@/firebase/firestore/use-collection';
-import { collection, query, orderBy, limit } from 'firebase/firestore';
-import { useFirestore, useMemoFirebase } from '@/firebase';
 import type { User } from '@/lib/types';
 
-export default function Leaderboard() {
-  const firestore = useFirestore();
+// Dati di esempio statici per la classifica
+const sampleUsers: User[] = [
+  { id: '1', name: 'Andrea', avatarUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxtYW4lMjBwb3J0cmFpdHxlbnwwfHx8fDE3NTg3MDg5NTd8MA&ixlib=rb-4.1.0&q=80&w=1080', score: 150 },
+  { id: '2', name: 'Beatrice', avatarUrl: 'https://images.unsplash.com/photo-1557053908-4793c484d06f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHx3b21hbiUyMHBvcnRyYWl0fGVufDB8fHx8MTc1ODc1MTMyM3ww&ixlib=rb-4.1.0&q=80&w=1080', score: 135 },
+  { id: '3', name: 'Carlo', avatarUrl: 'https://images.unsplash.com/photo-1549216580-914acc0bc287?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxwZXJzb24lMjBnbGFzc2VzfGVufDB8fHx8MTc1ODc5NDc2Nnww&ixlib=rb-4.1.0&q=80&w=1080', score: 120 },
+  { id: '4', name: 'Diana', avatarUrl: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHx3b21hbiUyMHNtaWxpbmd8ZW58MHx8fHwxNzU4NzU5NDE0fDA&ixlib=rb-4.1.0&q=80&w=1080', score: 100 },
+  { id: '5', name: 'Elena', avatarUrl: 'https://images.unsplash.com/photo-1535295972055-1c762f4483e5?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxwZXJzb24lMjBoYXBweXxlbnwwfHx8fDE3NTg3OTM1ODF8MA&ixlib=rb-4.1.0&q=80&w=1080', score: 95 },
+  { id: '6', name: 'Fabio', avatarUrl: 'https://images.unsplash.com/photo-1725866546799-4cc16f6cba23?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxtYW4lMjBzbWlsaW5nfGVufDB8fHx8MTc1ODgwODA4N3ww&ixlib=rb-4.1.0&q=80&w=1080', score: 80 },
+];
 
-  const usersQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return query(collection(firestore, 'users'), orderBy('score', 'desc'), limit(10));
-  }, [firestore]);
-  
-  const { data: users, isLoading } = useCollection<User>(usersQuery);
+export default function Leaderboard() {
+  const users = sampleUsers;
 
   const getRankIcon = (rank: number) => {
     if (rank === 0) return <Crown className="h-5 w-5 text-yellow-400" />;
@@ -32,19 +32,6 @@ export default function Leaderboard() {
     if (rank === 2) return <Medal className="h-5 w-5 text-orange-400" />;
     return <span className="font-mono text-sm text-muted-foreground">{rank + 1}</span>;
   };
-
-  if (isLoading) {
-    return (
-      <Card className="shadow-lg bg-card border-border">
-        <CardHeader>
-          <CardTitle>Classifica</CardTitle>
-        </CardHeader>
-        <CardContent className="text-center">
-          <p>Caricamento classifica...</p>
-        </CardContent>
-      </Card>
-    )
-  }
 
   return (
     <Card className="shadow-lg bg-card border-border">
