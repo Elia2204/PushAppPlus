@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/firebase/auth/use-user';
-import { useFirestore, useDoc, updateDocumentNonBlocking, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { useFirestore, useDoc, updateDocumentNonBlocking, useMemoFirebase, useCollection } from '@/firebase';
+import { doc, collection, query, where, orderBy } from 'firebase/firestore';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -15,10 +15,8 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { useToast } from '@/hooks/use-toast';
 import type { UserProfile, Activity } from '@/lib/types';
 import Link from 'next/link';
-import { ArrowLeft, CheckCircle2, XCircle, Crown, Flame } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { formatDistanceToNow } from 'date-fns';
-import { it } from 'date-fns/locale';
 import {
   Dialog,
   DialogContent,
@@ -28,8 +26,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Terminal } from 'lucide-react';
+import Image from 'next/image';
 
 const profileSchema = z.object({
   name: z.string().min(2, { message: 'Il nome deve contenere almeno 2 caratteri.' }).max(30, { message: 'Il nome non può superare i 30 caratteri.' }),
@@ -37,6 +34,41 @@ const profileSchema = z.object({
 
 const AVATAR_COUNT = 15;
 const avatars = Array.from({ length: AVATAR_COUNT }, (_, i) => `https://i.pravatar.cc/150?u=person${i}`);
+
+function UserActivityFeed({ userId }: { userId: string }) {
+    const firestore = useFirestore();
+
+    const activitiesQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return query(collection(firestore, 'activities'), where('userId', '==', userId), orderBy('timestamp', 'desc'));
+    }, [firestore, userId]);
+
+    const { data: activities, isLoading } = useCollection<Activity>(activitiesQuery);
+
+    if (isLoading) {
+        return <p className="text-center text-muted-foreground mt-4">Caricamento attività...</p>;
+    }
+
+    if (!activities || activities.length === 0) {
+        return <p className="text-center text-muted-foreground mt-4">Nessuna attività registrata.</p>;
+    }
+
+    return (
+        <div className="grid grid-cols-3 gap-1 mt-4">
+            {activities.map(activity => (
+                <div key={activity.id} className="relative aspect-square w-full bg-muted rounded-md overflow-hidden">
+                    <Image
+                        src={activity.photoUrl}
+                        alt={activity.challengeText}
+                        fill
+                        className="object-cover"
+                        sizes="(max-width: 768px) 33vw, 150px"
+                    />
+                </div>
+            ))}
+        </div>
+    );
+}
 
 export default function ProfilePage() {
   const { user, loading: isUserLoading } = useUser();
@@ -196,15 +228,7 @@ export default function ProfilePage() {
                 </Card>
             </TabsContent>
             <TabsContent value="activity">
-                 <div className="w-full mt-4 space-y-2">
-                    <Alert>
-                      <Terminal className="h-4 w-4" />
-                      <AlertTitle>Funzione in arrivo!</AlertTitle>
-                      <AlertDescription>
-                        La cronologia delle attività sarà presto disponibile. Stiamo lavorando per risolvere un problema con i permessi di lettura del database.
-                      </AlertDescription>
-                    </Alert>
-                 </div>
+                 {user && <UserActivityFeed userId={user.uid} />}
             </TabsContent>
           </Tabs>
       </div>

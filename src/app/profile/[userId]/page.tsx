@@ -1,0 +1,136 @@
+'use client';
+
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { useUser } from '@/firebase/auth/use-user';
+import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
+import { doc, collection, query, where, orderBy } from 'firebase/firestore';
+import type { UserProfile, Activity } from '@/lib/types';
+import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import Image from 'next/image';
+
+function UserActivityFeed({ userId }: { userId: string }) {
+    const firestore = useFirestore();
+
+    const activitiesQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return query(collection(firestore, 'activities'), where('userId', '==', userId), orderBy('timestamp', 'desc'));
+    }, [firestore, userId]);
+
+    const { data: activities, isLoading } = useCollection<Activity>(activitiesQuery);
+
+    if (isLoading) {
+        return <p className="text-center text-muted-foreground mt-4">Caricamento attività...</p>;
+    }
+
+    if (!activities || activities.length === 0) {
+        return <p className="text-center text-muted-foreground mt-4">Questo utente non ha ancora nessuna attività.</p>;
+    }
+
+    return (
+        <div className="grid grid-cols-3 gap-1 mt-4">
+            {activities.map(activity => (
+                <div key={activity.id} className="relative aspect-square w-full bg-muted rounded-md overflow-hidden">
+                    <Image
+                        src={activity.photoUrl}
+                        alt={activity.challengeText}
+                        fill
+                        className="object-cover"
+                        sizes="(max-width: 768px) 33vw, 150px"
+                    />
+                </div>
+            ))}
+        </div>
+    );
+}
+
+export default function UserProfilePage({ params }: { params: { userId: string } }) {
+  const { user: currentUser, loading: isUserLoading } = useUser();
+  const router = useRouter();
+  const firestore = useFirestore();
+  const { userId } = params;
+
+  useEffect(() => {
+    // Redirect to the main profile page if the user is viewing their own public profile
+    if (currentUser && currentUser.uid === userId) {
+      router.replace('/profile');
+    }
+  }, [currentUser, userId, router]);
+
+  const userDocRef = useMemoFirebase(() => {
+    if (!firestore || !userId) return null;
+    return doc(firestore, 'users', userId as string);
+  }, [firestore, userId]);
+
+  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userDocRef);
+
+  const isLoading = isUserLoading || isProfileLoading;
+  
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-background">
+        <p className="text-foreground">Caricamento profilo...</p>
+      </div>
+    );
+  }
+
+  if (!userProfile) {
+    return (
+        <div className="min-h-screen bg-background text-foreground">
+            <header className="fixed top-0 left-0 right-0 z-10 flex justify-between items-center h-16 px-4 bg-background/80 backdrop-blur-sm border-b border-border">
+                <Link href="/" className="absolute left-4">
+                    <ArrowLeft className="h-6 w-6" />
+                </Link>
+                <h1 className="text-xl font-bold text-center w-full">Profilo Utente</h1>
+            </header>
+             <div className="flex items-center justify-center min-h-screen">
+                <p className="text-muted-foreground">Utente non trovato.</p>
+            </div>
+        </div>
+    )
+  }
+
+  // Don't render the page if the user is viewing their own public profile, wait for redirect
+  if (currentUser && currentUser.uid === userId) {
+    return null;
+  }
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+       <header className="fixed top-0 left-0 right-0 z-10 flex justify-between items-center h-16 px-4 bg-background/80 backdrop-blur-sm border-b border-border">
+          <Link href="/" className="absolute left-4">
+            <ArrowLeft className="h-6 w-6" />
+          </Link>
+          <h1 className="text-xl font-bold text-center w-full">Profilo di {userProfile.name}</h1>
+      </header>
+
+       <div className="w-full max-w-md mx-auto pt-20 p-4">
+        <div className="flex flex-col items-center mb-8">
+            <Avatar className="h-24 w-24 border-2 border-border mb-4">
+                <AvatarImage src={userProfile?.avatarUrl} alt={userProfile?.name} />
+                <AvatarFallback>{userProfile?.name?.charAt(0) || 'U'}</AvatarFallback>
+            </Avatar>
+
+            <h2 className="text-center text-3xl font-bold">{userProfile?.name}</h2>
+            <div className="flex items-center gap-6 text-muted-foreground mt-4">
+                <div className="flex flex-col items-center gap-1">
+                    <span className="font-bold text-lg text-foreground">{userProfile?.score || 0}</span>
+                    <span className="text-xs">Punti</span>
+                </div>
+                <div className="flex flex-col items-center gap-1">
+                    <span className="font-bold text-lg text-foreground">{userProfile?.streak || 0}</span>
+                    <span className="text-xs">Streak</span>
+                </div>
+            </div>
+        </div>
+        
+        <div>
+            <h3 className="text-lg font-semibold mb-2 px-1">Attività</h3>
+            <UserActivityFeed userId={userId} />
+        </div>
+      </div>
+    </div>
+  );
+}
