@@ -33,12 +33,25 @@ export default function ResponseView({ user }: ResponseViewProps) {
 
 
   useEffect(() => {
-    // Set a random number of pushups once.
+    // Set a random number of pushups once per client session, only if there is a user.
     // This value will persist for the user session unless the component is unmounted.
-    if (pushupCount === 0) {
-      setPushupCount(Math.floor(Math.random() * 41) + 10);
+    if (pushupCount === 0 && user) {
+        // Use a hash of the user's UID and the current date to generate a deterministic "random" number
+        const date = new Date();
+        const dateString = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+        const seed = `${user.uid}-${dateString}`;
+        
+        let hash = 0;
+        for (let i = 0; i < seed.length; i++) {
+            const char = seed.charCodeAt(i);
+            hash = ((hash << 5) - hash) + char;
+            hash |= 0; // Convert to 32bit integer
+        }
+        
+        const pseudoRandom = Math.abs(hash);
+        setPushupCount((pseudoRandom % 41) + 10);
     }
-  }, [pushupCount]);
+  }, [pushupCount, user]);
 
   if (isUserLoading) {
     return (

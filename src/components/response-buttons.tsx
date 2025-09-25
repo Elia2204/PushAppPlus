@@ -55,7 +55,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
@@ -81,6 +81,9 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
       canvas.height = video.videoHeight;
       const context = canvas.getContext('2d');
       if (context) {
+        // Flip the image horizontally for a mirror effect
+        context.translate(video.videoWidth, 0);
+        context.scale(-1, 1);
         context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
         const dataUrl = canvas.toDataURL('image/jpeg');
         setPhoto(dataUrl);
@@ -118,7 +121,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
       };
       addDocumentNonBlocking(activitiesCollection, activityData);
   
-      const userUpdateData: Partial<UserProfile> & { lastResponseTimestamp: any } = {
+      const userUpdateData: any = {
         lastResponseTimestamp: serverTimestamp(),
         score: increment(1)
       };
@@ -169,7 +172,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
   if (cameraOpen) {
     return (
       <div className="fixed inset-0 z-20 bg-background flex flex-col justify-center items-center p-4">
-        <video ref={videoRef} className="w-full max-w-lg aspect-video rounded-md" autoPlay muted playsInline />
+        <video ref={videoRef} className="w-full max-w-lg aspect-[4/3] rounded-md object-cover transform scale-x-[-1]" autoPlay muted playsInline />
         {hasCameraPermission === false && (
           <Alert variant="destructive" className="mt-4">
             <AlertTitle>Accesso alla fotocamera richiesto</AlertTitle>
@@ -179,7 +182,12 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
           </Alert>
         )}
         <div className="flex items-center gap-4 mt-4">
-          <Button variant="ghost" onClick={() => setCameraOpen(false)}><X className="h-6 w-6" /> Annulla</Button>
+          <Button variant="ghost" onClick={() => {
+            setCameraOpen(false);
+            if (streamRef.current) {
+              streamRef.current.getTracks().forEach(track => track.stop());
+            }
+          }}><X className="h-6 w-6" /> Annulla</Button>
           <Button onClick={takePhoto} className="h-16 w-16 rounded-full" disabled={!hasCameraPermission}>
             <Camera className="h-8 w-8" />
           </Button>
@@ -192,7 +200,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
   if (photo) {
     return (
       <div className="h-[calc(100svh-10rem)] flex flex-col justify-center items-center text-center p-4">
-        <img src={photo} alt="Challenge proof" className="w-full max-w-sm rounded-lg mb-4" />
+        <img src={photo} alt="Challenge proof" className="w-full max-w-sm rounded-lg mb-4 aspect-[4/3] object-cover" />
         <p className="mb-6 font-semibold text-lg">Inviare questa foto come prova?</p>
         <div className="grid grid-cols-2 gap-4 w-full max-w-xs">
           <Button variant="outline" onClick={() => setPhoto(null)} disabled={isUploading}>
@@ -240,11 +248,42 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
       ) : (
         <div className="animate-scale-in">
           <h3 className="text-2xl font-bold text-foreground">Ben fatto!</h3>
-          <p className="text-muted-foreground mt-2">
-            Ci vediamo alla prossima sfida.
+          <p className="text-muted-foreground mt-2 mb-4">
+            Torna domani per la prossima sfida.
           </p>
+          <Countdown />
         </div>
       )}
     </div>
   );
+}
+
+
+function Countdown() {
+  const [timeLeft, setTimeLeft] = useState('');
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const now = new Date();
+      const midnight = new Date();
+      midnight.setHours(24, 0, 0, 0);
+      const diff = midnight.getTime() - now.getTime();
+
+      const hours = Math.floor(diff / (1000 * 60 * 60));
+      const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+      const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+
+      setTimeLeft(`${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`);
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, []);
+
+  return (
+    <Card className="py-2 px-4 inline-block">
+      <p className="text-xl font-mono font-semibold text-center tabular-nums">
+        {timeLeft}
+      </p>
+    </Card>
+  )
 }

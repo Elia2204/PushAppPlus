@@ -15,8 +15,19 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { useToast } from '@/hooks/use-toast';
 import type { UserProfile, Activity } from '@/lib/types';
 import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Trash2 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 import {
   Dialog,
   DialogContent,
@@ -127,6 +138,16 @@ export default function ProfilePage() {
     setAvatarDialogOpen(false);
   }
 
+  const handleResetProgress = () => {
+    if (!userDocRef) return;
+    updateDocumentNonBlocking(userDocRef, { score: 0, streak: 0 });
+    toast({
+        variant: "destructive",
+        title: 'Progresso Resettato',
+        description: 'Il tuo punteggio e la tua streak sono stati azzerati.',
+    });
+  }
+
   const isLoading = isUserLoading || isProfileLoading;
   
   if (isLoading || !user) {
@@ -200,7 +221,10 @@ export default function ProfilePage() {
                 <Card className="w-full mt-2 bg-transparent border-none shadow-none">
                     <Form {...form}>
                         <form onSubmit={form.handleSubmit(onSubmit)}>
-                        <CardContent className="space-y-4 p-1 pt-4">
+                        <CardHeader>
+                            <CardTitle className="text-lg">Generale</CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4 p-1 pt-2">
                             <FormField
                             control={form.control}
                             name="name"
@@ -226,6 +250,39 @@ export default function ProfilePage() {
                         </CardFooter>
                         </form>
                     </Form>
+                </Card>
+                <Card className="w-full mt-8 border-destructive/50">
+                    <CardHeader>
+                        <CardTitle className="text-lg text-destructive">Zona Pericolo</CardTitle>
+                         <CardDescription>
+                            Queste azioni sono irreversibili. Procedi con cautela.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                                <Button variant="destructive" className="w-full">
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    Resetta Progresso
+                                </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                                <AlertDialogHeader>
+                                <AlertDialogTitle>Sei assolutamente sicuro?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    Questa azione non può essere annullata. Questo azzererà permanentemente
+                                    il tuo punteggio e la tua streak.
+                                </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                <AlertDialogCancel>Annulla</AlertDialogCancel>
+                                <AlertDialogAction onClick={handleResetProgress}>
+                                    Sì, resetta tutto
+                                </AlertDialogAction>
+                                </AlertDialogFooter>
+                            </AlertDialogContent>
+                        </AlertDialog>
+                    </CardContent>
                 </Card>
             </TabsContent>
             <TabsContent value="activity">
