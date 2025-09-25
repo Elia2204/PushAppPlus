@@ -1,26 +1,26 @@
 'use client';
 
+import React from 'react';
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/firebase/auth/use-user';
-import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
-import { doc, collection, query, where, orderBy } from 'firebase/firestore';
-import type { UserProfile, Activity } from '@/lib/types';
+import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { doc } from 'firebase/firestore';
+import type { UserProfile } from '@/lib/types';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import Image from 'next/image';
 
 function UserActivityFeed({ userId }: { userId: string }) {
     // Temporaneamente disabilitato per evitare errori di permessi
     return <p className="text-center text-muted-foreground mt-4">La cronologia delle attività è temporaneamente non disponibile.</p>;
 }
 
-export default function UserProfilePage({ params }: { params: { userId: string } }) {
+export default function UserProfilePage({ params }: { params: Promise<{ userId: string }> }) {
   const { user: currentUser, loading: isUserLoading } = useUser();
   const router = useRouter();
   const firestore = useFirestore();
-  const { userId } = params;
+  const { userId } = React.use(params);
 
   useEffect(() => {
     // Redirect to the main profile page if the user is viewing their own public profile
