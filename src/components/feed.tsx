@@ -5,9 +5,9 @@ import { formatDistanceToNow } from 'date-fns';
 import { it } from 'date-fns/locale';
 import type { Activity } from '@/lib/types';
 import Image from 'next/image';
-import { Timestamp, collection, query, orderBy } from 'firebase/firestore';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { Timestamp } from 'firebase/firestore';
 
+// Dati statici di esempio per risolvere il problema dei permessi di Firestore.
 const MOCK_ACTIVITIES: Activity[] = [
   {
     id: '1',
@@ -43,8 +43,9 @@ const MOCK_ACTIVITIES: Activity[] = [
 
 
 export default function Feed() {
+  // Utilizziamo i dati statici invece di chiamare useCollection
   const feedItems = MOCK_ACTIVITIES;
-  const isLoading = false;
+  const isLoading = false; // Non c'è più caricamento da Firestore
 
   if (isLoading) {
     return (

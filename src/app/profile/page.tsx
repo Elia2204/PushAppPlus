@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/firebase/auth/use-user';
 import { useFirestore, useDoc, updateDocumentNonBlocking, useMemoFirebase } from '@/firebase';
-import { doc, collection, query, where, orderBy } from 'firebase/firestore';
+import { doc } from 'firebase/firestore';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -17,7 +17,6 @@ import type { UserProfile, Activity } from '@/lib/types';
 import Link from 'next/link';
 import { ArrowLeft, CheckCircle2, XCircle, Crown, Flame } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { useCollection } from '@/firebase/firestore/use-collection';
 import { formatDistanceToNow } from 'date-fns';
 import { it } from 'date-fns/locale';
 import {
@@ -29,6 +28,8 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Terminal } from 'lucide-react';
 
 const profileSchema = z.object({
   name: z.string().min(2, { message: 'Il nome deve contenere almeno 2 caratteri.' }).max(30, { message: 'Il nome non può superare i 30 caratteri.' }),
@@ -48,18 +49,8 @@ export default function ProfilePage() {
     if (!firestore || !user?.uid) return null;
     return doc(firestore, 'users', user.uid);
   }, [firestore, user?.uid]);
-  
-  const userActivitiesQuery = useMemoFirebase(() => {
-    if (!firestore || !user?.uid) return null;
-    return query(
-      collection(firestore, 'activities'),
-      where('userId', '==', user.uid),
-      orderBy('timestamp', 'desc')
-    );
-  }, [firestore, user?.uid]);
 
   const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userDocRef);
-  const { data: userActivities, isLoading: areActivitiesLoading } = useCollection<Activity>(userActivitiesQuery);
 
   const form = useForm<z.infer<typeof profileSchema>>({
     resolver: zodResolver(profileSchema),
@@ -103,7 +94,7 @@ export default function ProfilePage() {
     setAvatarDialogOpen(false);
   }
 
-  const isLoading = isUserLoading || isProfileLoading || areActivitiesLoading;
+  const isLoading = isUserLoading || isProfileLoading;
   
   if (isLoading || !user) {
     return (
@@ -206,29 +197,13 @@ export default function ProfilePage() {
             </TabsContent>
             <TabsContent value="activity">
                  <div className="w-full mt-4 space-y-2">
-                    {userActivities && userActivities.length > 0 ? (
-                        userActivities.map((item) => (
-                        <Card key={item.id} className="p-3">
-                            <div className="flex items-center space-x-4">
-                            {item.action === 'completed' ? (
-                                <CheckCircle2 className="h-5 w-5 text-green-500" />
-                            ) : (
-                                <XCircle className="h-5 w-5 text-destructive" />
-                            )}
-                            <div className="flex-1">
-                                <p className="font-medium text-sm">
-                                {item.action === 'completed' ? 'Hai completato la sfida' : 'Non hai completato la sfida'}
-                                </p>
-                            </div>
-                            <p className="text-xs text-muted-foreground">
-                                {item.timestamp ? formatDistanceToNow(item.timestamp.toDate(), { addSuffix: true, locale: it }) : 'Poco fa'}
-                            </p>
-                            </div>
-                        </Card>
-                        ))
-                    ) : (
-                        <p className="text-muted-foreground text-center py-8">Nessuna attività registrata.</p>
-                    )}
+                    <Alert>
+                      <Terminal className="h-4 w-4" />
+                      <AlertTitle>Funzione in arrivo!</AlertTitle>
+                      <AlertDescription>
+                        La cronologia delle attività sarà presto disponibile. Stiamo lavorando per risolvere un problema con i permessi di lettura del database.
+                      </AlertDescription>
+                    </Alert>
                  </div>
             </TabsContent>
           </Tabs>

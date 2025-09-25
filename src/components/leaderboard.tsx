@@ -52,11 +52,12 @@ const MOCK_USERS: UserProfile[] = [
 
 export default function Leaderboard() {
   
+  // Utilizziamo i dati statici invece di chiamare useCollection
   const users = useMemo(() => {
     return MOCK_USERS.sort((a, b) => b.score - a.score);
   }, []);
   
-  const isLoading = false;
+  const isLoading = false; // Non c'è più caricamento da Firestore
 
   const getRankIcon = (rank: number) => {
     if (rank === 0) return <Crown className="h-5 w-5 text-yellow-400" />;
