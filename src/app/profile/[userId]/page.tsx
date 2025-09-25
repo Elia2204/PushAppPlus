@@ -4,12 +4,21 @@ import React from 'react';
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/firebase/auth/use-user';
-import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
 import type { UserProfile } from '@/lib/types';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+
+// Dati statici di esempio per un profilo utente
+const MOCK_USER_PROFILE: UserProfile = {
+    id: '1',
+    name: 'Elia',
+    email: 'elia.conto@esempio.com',
+    avatarUrl: 'https://i.pravatar.cc/150?u=elia',
+    score: 102,
+    streak: 12,
+};
+
 
 function UserActivityFeed({ userId }: { userId: string }) {
     // Temporaneamente disabilitato per evitare errori di permessi
@@ -19,24 +28,18 @@ function UserActivityFeed({ userId }: { userId: string }) {
 export default function UserProfilePage({ params }: { params: Promise<{ userId: string }> }) {
   const { user: currentUser, loading: isUserLoading } = useUser();
   const router = useRouter();
-  const firestore = useFirestore();
   const { userId } = React.use(params);
 
   useEffect(() => {
-    // Redirect to the main profile page if the user is viewing their own public profile
+    // Redirect alla pagina del profilo principale se l'utente sta visualizzando il proprio profilo pubblico
     if (currentUser && currentUser.uid === userId) {
       router.replace('/profile');
     }
   }, [currentUser, userId, router]);
 
-  const userDocRef = useMemoFirebase(() => {
-    if (!firestore || !userId) return null;
-    return doc(firestore, 'users', userId as string);
-  }, [firestore, userId]);
-
-  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userDocRef);
-
-  const isLoading = isUserLoading || isProfileLoading;
+  // Usiamo i dati statici di esempio invece di caricarli da Firestore
+  const userProfile = MOCK_USER_PROFILE;
+  const isLoading = isUserLoading;
   
   if (isLoading) {
     return (
@@ -62,7 +65,7 @@ export default function UserProfilePage({ params }: { params: Promise<{ userId: 
     )
   }
 
-  // Don't render the page if the user is viewing their own public profile, wait for redirect
+  // Non renderizzare la pagina se l'utente sta visualizzando il proprio profilo pubblico, attendi il redirect
   if (currentUser && currentUser.uid === userId) {
     return null;
   }
