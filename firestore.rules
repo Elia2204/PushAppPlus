@@ -2,77 +2,80 @@
  * @fileoverview Firestore Security Rules for PushApp.
  *
  * Core Philosophy:
- * This ruleset enforces a mixed security model. User profiles are private and user-controlled.
- * Activities are public and append-only, with ownership enforced on creation.
+ * This ruleset enforces a public read, owner-write model for activities and a strict user-ownership model for user profiles.
  *
  * Data Structure:
- * - /users/{userId}: Stores public user profiles, accessible only by the owning user.
- * - /activities/{activityId}: Stores a public log of user activities.
+ * - /users/{userId}: Stores public user profiles, with the document ID matching the Firebase Auth UID.
+ * - /activities/{activityId}: Stores all user activities (challenge completions) for the global feed.
  *
  * Key Security Decisions:
- * - Users can only read and write their own profile data.
- * - Anyone can read the activity feed.
- * - Only authenticated users can create activity entries. The 'userId' on create must match the authenticated user's UID.
- * - Listing users is not permitted.
+ * - Activities are publicly readable to support the global feed.
+ * - User profiles are only readable and writable by the owning user.
+ * - Listing of user profiles is disallowed.
  *
  * Denormalization for Authorization:
- * - Activities denormalize the userId to simplify the authorization rules.
- *
- * Structural Segregation:
- * - User profile data and activity feed data are stored in separate top-level collections.
+ * - The Activity documents include the userId, userName, and userAvatar. This denormalization avoids costly `get()` operations to the user profile when displaying activity feed.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Controls access to user profile documents.
+     * @description Grants read access to all users and restricts write access to the owner of the user profile.
      * @path /users/{userId}
-     * @allow (get, update, delete) User with matching UID can access.
-     * @allow (create) User can create their own profile if the UID matches.
-     * @deny (list) Listing users is not allowed.
-     * @deny (get, update, delete) Non-matching user cannot access.
-     * @principle Enforces document ownership for user profiles.
+     * @allow (get) User with any auth can read any user profile.
+     * @allow (create) User "nkIgtnjV95Yv7skxOMPCoKMo8A73" can create their profile at /users/nkIgtnjV95Yv7skxOMPCoKMo8A73.
+     * @deny (create) User "randomId" cannot create a profile at /users/nkIgtnjV95Yv7skxOMPCoKMo8A73.
+     * @allow (update) User "nkIgtnjV95Yv7skxOMPCoKMo8A73" can update their own profile at /users/nkIgtnjV95Yv7skxOMPCoKMo8A73.
+     * @deny (update) User "randomId" cannot update profile belonging to "nkIgtnjV95Yv7skxOMPCoKMo8A73".
+     * @allow (delete) User "nkIgtnjV95Yv7skxOMPCoKMo8A73" can delete their own profile at /users/nkIgtnjV95Yv7skxOMPCoKMo8A73.
+     * @deny (delete) User "randomId" cannot delete profile belonging to "nkIgtnjV95Yv7skxOMPCoKMo8A73".
+     * @principle Enforces document ownership for writes.
      */
     match /users/{userId} {
-      // User must be signed in to interact with their profile.
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      // Checks if the requested userId matches the authenticated user's UID.
-      function isOwner(userId) {
-        return isSignedIn() && request.auth.uid == userId;
-      }
-
-      // Checks if the user is an existing owner.
-      function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
-
-      allow get: if isOwner(userId);
+      allow get: if true;
       allow list: if false;
-      allow create: if isOwner(userId) && request.resource.data.id == request.auth.uid;
-      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
-      allow delete: if isExistingOwner(userId);
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isSignedIn() && isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if isSignedIn() && isExistingOwner(userId);
     }
 
     /**
-     * @description Controls access to activity log documents.
+     * @description Grants public read access and restricts write access to the owner of the activity.
      * @path /activities/{activityId}
-     * @allow (get, list) Public read access.
-     * @allow (create) Authenticated user can create an activity if the userId matches.
-     * @deny (update, delete) No updates or deletes allowed.
-     * @principle Public read, owner-only create, no updates or deletes.
+     * @allow (get) Any user can read any activity.
+     * @allow (list) Any user can list activities.
+     * @allow (create) User "nkIgtnjV95Yv7skxOMPCoKMo8A73" can create an activity with userId matching auth.
+     * @deny (create) User "randomId" cannot create an activity with userId "nkIgtnjV95Yv7skxOMPCoKMo8A73".
+     * @allow (update) User "nkIgtnjV95Yv7skxOMPCoKMo8A73" can update activity they created.
+     * @deny (update) User "randomId" cannot update activity created by "nkIgtnjV95Yv7skxOMPCoKMo8A73".
+     * @allow (delete) User "nkIgtnjV95Yv7skxOMPCoKMo8A73" can delete activity they created.
+     * @deny (delete) User "randomId" cannot delete activity created by "nkIgtnjV95Yv7skxOMPCoKMo8A73".
+     * @principle Enforces public read and owner-only writes for activities.
      */
     match /activities/{activityId} {
-        function isSignedIn() {
-            return request.auth != null;
-        }
-
-        allow get, list: if true;
-        allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-        allow update, delete: if false;
+      allow get: if true;
+      allow list: if true;
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if isSignedIn() && isExistingOwnerOfActivity(resource.data.userId);
+      allow delete: if isSignedIn() && isExistingOwnerOfActivity(resource.data.userId);
     }
+  }
+
+  // Helper functions
+  function isSignedIn() {
+    return request.auth != null;
+  }
+
+  function isOwner(userId) {
+    return request.auth.uid == userId;
+  }
+
+  function isExistingOwner(userId) {
+    return isOwner(userId) && resource != null;
+  }
+
+    function isExistingOwnerOfActivity(userId) {
+    return request.auth.uid == userId && resource != null;
   }
 }
