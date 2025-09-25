@@ -13,7 +13,8 @@ import { Medal, Crown, Flame } from 'lucide-react';
 import type { UserProfile } from '@/lib/types';
 import { useMemo } from 'react';
 
-const MOCK_USERS: (UserProfile & { rank?: number })[] = [
+// Utilizzo di dati statici per risolvere il problema dei permessi di Firestore.
+const MOCK_USERS: UserProfile[] = [
     {
       id: 'user3',
       name: 'Giulia',
@@ -46,11 +47,15 @@ const MOCK_USERS: (UserProfile & { rank?: number })[] = [
       score: 15,
       streak: 1,
     }
-].sort((a, b) => b.score - a.score);
+];
 
 
 export default function Leaderboard() {
-  const users = MOCK_USERS;
+  
+  const users = useMemo(() => {
+    return MOCK_USERS.sort((a, b) => b.score - a.score);
+  }, []);
+  
   const isLoading = false;
 
   const getRankIcon = (rank: number) => {
