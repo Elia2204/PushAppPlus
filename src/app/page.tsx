@@ -64,8 +64,7 @@ export default function Home() {
   return (
     <div className="flex flex-col min-h-screen bg-background">
       <main className="flex-1 w-full max-w-2xl mx-auto px-4 py-8 md:py-12">
-        <header className="flex justify-between items-center text-center mb-8 md:mb-12">
-          <div></div>
+        <header className="relative text-center mb-8 md:mb-12">
           <div className="flex flex-col items-center">
             <h1 className="text-5xl md:text-7xl font-bold tracking-tight text-primary font-headline uppercase">
               PushApp
@@ -74,7 +73,7 @@ export default function Home() {
               La tua sfida quotidiana.
             </p>
           </div>
-          <div className="flex items-center space-x-2">
+          <div className="absolute top-0 right-0 flex items-center space-x-1 md:space-x-2">
             <TooltipProvider>
                <Tooltip>
                 <TooltipTrigger asChild>

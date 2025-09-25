@@ -79,7 +79,7 @@ export default function ProfilePage() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
        <div className="w-full max-w-md relative">
-        <Link href="/" className="absolute left-4 top-4 md:left-6 md:top-6 text-muted-foreground hover:text-primary transition-colors">
+        <Link href="/" className="absolute left-0 top-0 -translate-y-12 text-muted-foreground hover:text-primary transition-colors">
           <ArrowLeft className="h-6 w-6" />
         </Link>
         <Card className="w-full">

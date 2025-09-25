@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Check, X, Dumbbell } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { useFirestore, useDoc, setDocumentNonBlocking, addDocumentNonBlocking, updateDocumentNonBlocking, useMemoFirebase } from '@/firebase';
+import { useFirestore, useDoc, addDocumentNonBlocking, updateDocumentNonBlocking, useMemoFirebase } from '@/firebase';
 import { doc, serverTimestamp, increment, collection, Timestamp } from 'firebase/firestore';
 import type { User as FirebaseUser } from 'firebase/auth';
 import type { User } from '@/lib/types';
@@ -54,8 +54,8 @@ export default function ResponseButtons({ user }: ResponseButtonsProps) {
 
     addDocumentNonBlocking(activitiesCollection, activityData);
     
-    const userUpdateData: Partial<User> & {lastResponseTimestamp: Timestamp} = {
-        lastResponseTimestamp: Timestamp.now()
+    const userUpdateData: Partial<User> & {lastResponseTimestamp: any} = { // Using `any` for serverTimestamp compatibility
+        lastResponseTimestamp: serverTimestamp()
     }
     
     if (response === 'completed') {
@@ -84,26 +84,26 @@ export default function ResponseButtons({ user }: ResponseButtonsProps) {
             <div className="mb-8">
               <Dumbbell className="h-16 w-16 mx-auto text-primary mb-4" />
               <p className="text-xl text-muted-foreground">Oggi devi fare:</p>
-              <p className="text-7xl font-bold text-primary animate-scale-in">
+              <p className="text-6xl md:text-7xl font-bold text-primary animate-scale-in">
                 {pushupCount}
               </p>
-              <p className="text-2xl font-headline uppercase text-muted-foreground">Flessioni</p>
+              <p className="text-xl md:text-2xl font-headline uppercase text-muted-foreground">Flessioni</p>
             </div>
             <p className="mb-6 font-semibold text-lg">Hai completato la sfida?</p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Button
-                className="h-24 md:h-32 text-2xl md:text-3xl font-bold transition-transform duration-200 hover:scale-105"
+                className="h-20 md:h-24 text-xl md:text-2xl font-bold transition-transform duration-200 hover:scale-105"
                 onClick={() => handleResponse('completed')}
               >
-                <Check className="mr-4 h-8 w-8" />
+                <Check className="mr-3 h-7 w-7" />
                 SÌ, FATTO!
               </Button>
               <Button
                 variant="destructive"
-                className="h-24 md:h-32 text-2xl md:text-3xl font-bold transition-transform duration-200 hover:scale-105"
+                className="h-20 md:h-24 text-xl md:text-2xl font-bold transition-transform duration-200 hover:scale-105"
                 onClick={() => handleResponse('skipped')}
               >
-                <X className="mr-4 h-8 w-8" />
+                <X className="mr-3 h-7 w-7" />
                 NO, PASSO
               </Button>
             </div>
