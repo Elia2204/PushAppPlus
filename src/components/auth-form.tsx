@@ -47,12 +47,15 @@ export function AuthForm() {
     defaultValues: { name: '', email: '', password: '' },
   });
 
-  // Effect to create user profile document in Firestore after sign-up
+  // Effect to create user profile document in Firestore after sign-up or first Google sign-in
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (user && user.metadata.creationTime === user.metadata.lastSignInTime) {
-        // This is likely a new user
+        // This is a new user (first sign-in)
         const userRef = doc(firestore, 'users', user.uid);
+        
+        // Determine the name and avatar. For Google, it comes from the user profile.
+        // For email, it comes from the registration form.
         const name = user.displayName || registerForm.getValues('name') || `User-${user.uid.substring(0,5)}`;
         const avatar = user.photoURL || `https://i.pravatar.cc/150?u=${user.uid}`;
         
