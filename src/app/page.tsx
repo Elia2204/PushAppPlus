@@ -1,44 +1,71 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ResponseButtons from "@/components/response-buttons";
 import Feed from "@/components/feed";
 import Leaderboard from "@/components/leaderboard";
 import { useUser } from "@/firebase/auth/use-user";
 import { useEffect } from "react";
-import { getAuth, onAuthStateChanged, signInAnonymously } from "firebase/auth";
+import { getAuth, signOut } from "firebase/auth";
+import { Button } from '@/components/ui/button';
+import { LogOut } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
 
 export default function Home() {
   const { user, isUserLoading } = useUser();
+  const router = useRouter();
+  const auth = getAuth();
+  const { toast } = useToast();
 
   useEffect(() => {
-    const auth = getAuth();
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (!user) {
-        await signInAnonymously(auth);
-      }
-    });
-    return () => unsubscribe();
-  }, []);
+    if (!isUserLoading && !user) {
+      router.push('/login');
+    }
+  }, [user, isUserLoading, router]);
 
-  if (isUserLoading) {
+  const handleLogout = async () => {
+    await signOut(auth);
+    toast({
+      title: 'Disconnesso',
+      description: 'Sei stato disconnesso con successo.',
+    });
+    router.push('/login');
+  };
+
+  if (isUserLoading || !user) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <p>Loading...</p>
+      <div className="flex items-center justify-center min-h-screen bg-background">
+        <p className="text-primary">Caricamento in corso...</p>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col min-h-screen">
-      <main className="flex-1 w-full max-w-5xl mx-auto px-4 py-8 md:py-12">
-        <header className="text-center mb-8 md:mb-12">
-          <h1 className="text-5xl md:text-7xl font-bold tracking-tight text-primary font-headline uppercase">
-            PushApp
-          </h1>
-          <p className="text-muted-foreground mt-2 text-lg">
-            La tua sfida quotidiana.
-          </p>
+    <div className="flex flex-col min-h-screen bg-background">
+      <main className="flex-1 w-full max-w-2xl mx-auto px-4 py-8 md:py-12">
+        <header className="flex justify-between items-center text-center mb-8 md:mb-12">
+          <div></div>
+          <div className="flex flex-col items-center">
+            <h1 className="text-5xl md:text-7xl font-bold tracking-tight text-primary font-headline uppercase">
+              PushApp
+            </h1>
+            <p className="text-muted-foreground mt-2 text-lg">
+              La tua sfida quotidiana.
+            </p>
+          </div>
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="icon" onClick={handleLogout}>
+                  <LogOut className="h-6 w-6 text-muted-foreground hover:text-primary" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>Esci</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         </header>
 
         <div className="w-full">
@@ -50,7 +77,7 @@ export default function Home() {
               <TabsTrigger value="leaderboard">Classifica</TabsTrigger>
             </TabsList>
             <TabsContent value="feed">
-              {user && <Feed />}
+              <Feed />
             </TabsContent>
             <TabsContent value="leaderboard">
               <Leaderboard />
@@ -64,3 +91,5 @@ export default function Home() {
     </div>
   );
 }
+
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';

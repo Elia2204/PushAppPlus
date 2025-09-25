@@ -1,123 +1,101 @@
 /**
- * @fileoverview Firestore Security Rules for PushApp.
+ * @file Firebase Security Rules for PushApp
  *
  * Core Philosophy:
- * This ruleset enforces a user-centric security model with some public read access.
- * User data and responses are primarily accessible only to the owning user.
- * Public read access is granted to the 'push_notifications' collection.
+ * This ruleset enforces a strict user-ownership model for user profiles and responses,
+ * while allowing public read access to push notifications and leaderboard entries.
  *
  * Data Structure:
- * - /users/{userId}: Stores individual user profiles.  Access is restricted to the owning user.
- * - /push_notifications/{pushNotificationId}: Stores push notifications.  These are publicly readable.
- * - /push_notifications/{pushNotificationId}/responses/{responseId}: Stores responses to push notifications. Access is restricted to the owning user. Includes denormalized `userId` for authorization.
- * - /leaderboard_entries/{leaderboardEntryId}: Stores leaderboard entries.
+ * - /users/{userId}: Stores individual user profiles, accessible only to the owning user.
+ * - /push_notifications/{pushNotificationId}: Stores push notifications, publicly readable.
+ * - /push_notifications/{pushNotificationId}/responses/{responseId}: Stores user responses to push notifications, owned by the responding user.
+ * - /leaderboard_entries/{leaderboardEntryId}: Stores leaderboard entries, publicly readable, with owner-only writes.
  *
  * Key Security Decisions:
- * - Users can only read and write their own data under /users/{userId}.
- * - Push notifications are publicly readable but only writeable by backend.
- * - Leaderboard Entries can be listed.
+ * - User data is strictly private and only accessible to the owning user.
+ * - Push notifications and leaderboard entries are publicly readable but only updatable by an owner (which is not defined in schema).
+ * - Listing of users is disallowed.
  *
  * Denormalization for Authorization:
- * - /push_notifications/{pushNotificationId}/responses/{responseId} includes a denormalized `userId` field to simplify authorization checks.  This avoids needing to query the /users collection to verify ownership.
+ * - The `responses` subcollection denormalizes the `userId` to allow direct access control based on user ID.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Manages user profiles. Only the user can read/write their own profile.
+     * @description Secure user profiles. Only the authenticated user can read/write their own profile.
      * @path /users/{userId}
-     * @allow (create) User with ID 'user123' can create their profile.
-     * @deny (create) User with ID 'user456' cannot create a profile with ID 'user123'.
-     * @allow (get, update, delete) User with ID 'user123' can read/update/delete their profile.
-     * @deny (get, update, delete) User with ID 'user456' cannot read/update/delete user with ID 'user123' profile.
-     * @principle Enforces document ownership for all operations.
+     * @allow (create) - Authenticated user with matching userId can create their profile.
+     * @allow (get, update, delete) - Authenticated user with matching userId can access/modify their profile.
+     * @deny (create) - Authenticated user trying to create a profile with a different userId.
+     * @deny (get, update, delete) - Authenticated user trying to access/modify another user's profile.
+     * @principle Enforces document ownership for writes.
      */
     match /users/{userId} {
+      function isOwner(userId) {
+        return request.auth != null && request.auth.uid == userId;
+      }
+
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+
       allow get: if isOwner(userId);
-      allow list: if false; // prevent listing of all users
+      allow list: if false;
       allow create: if isOwner(userId) && request.resource.data.id == userId;
       allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
       allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Manages push notifications. Publicly readable, writeable by backend only.
+     * @description Secure push notifications. Publicly readable, owner-only writes.
      * @path /push_notifications/{pushNotificationId}
-     * @allow (get, list) Any user can read push notifications.
-     * @deny (create, update, delete) No client-side creation, update, or deletion of push notifications.
-     * @principle Allows public read access but restricts writes.
+     * @allow (get, list) - Any user can read the notifications.
+     * @allow (create, update, delete) - Only the owner can modify the notifications (not implemented due to missing ownership field in schema).
+     * @deny (create, update, delete) - Non-owners cannot modify the notifications.
+     * @principle Public read access with owner-only writes.
      */
     match /push_notifications/{pushNotificationId} {
       allow get, list: if true;
-      allow create, update, delete: if false; // Writeable only by backend (e.g., Cloud Functions)
+      allow create, update, delete: if false; // TODO: Add owner validation once the schema is updated with an ownership field.
     }
 
     /**
-     * @description Manages user responses to push notifications. Only the user can read/write their own responses.
+     * @description Secure responses to push notifications.  Owned by the responding user.
      * @path /push_notifications/{pushNotificationId}/responses/{responseId}
-     * @allow (create) User 'user123' can create a response with userId 'user123'.
-     * @deny (create) User 'user456' cannot create a response with userId 'user123'.
-     * @allow (get, update, delete) User 'user123' can read/update/delete their own response.
-     * @deny (get, update, delete) User 'user456' cannot read/update/delete response for user 'user123'.
-     * @principle Enforces document ownership for all operations.  Denormalized userId for efficiency.
+     * @allow (create) - Authenticated user can create a response if the userId matches.
+     * @allow (get, update, delete) - Authenticated user with matching userId can access/modify their response.
+     * @deny (create) - Authenticated user trying to create a response with a different userId.
+     * @deny (get, update, delete) - Authenticated user trying to access/modify another user's response.
+     * @principle Enforces document ownership for writes.
      */
     match /push_notifications/{pushNotificationId}/responses/{responseId} {
-      allow get: if isOwner(resource.data.userId);
-      allow list: if false;
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if isExistingOwner(resource.data.userId) && request.resource.data.userId == resource.data.userId;
-      allow delete: if isExistingOwner(resource.data.userId);
+      function isOwner(userId) {
+        return request.auth != null && request.auth.uid == userId;
+      }
+
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+        allow get: if isOwner(resource.data.userId);
+        allow list: if false;
+        allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+        allow update: if isExistingOwner(resource.data.userId) && request.resource.data.userId == resource.data.userId;
+        allow delete: if isExistingOwner(resource.data.userId);
     }
 
     /**
-     * @description Manages leaderboard entries. Allows read access for all, write access restricted.
+     * @description Secure leaderboard entries. Publicly readable, owner-only writes.
      * @path /leaderboard_entries/{leaderboardEntryId}
-     * @allow (get, list) Any user can read leaderboard entries.
-     * @deny (create, update, delete) Only backend services can modify leaderboard entries.
+     * @allow (get, list) - Any user can read the leaderboard entries.
+     * @allow (create, update, delete) - Only the owner can modify the entries (not implemented due to missing ownership field in schema).
+     * @deny (create, update, delete) - Non-owners cannot modify the entries.
+     * @principle Public read access with owner-only writes.
      */
     match /leaderboard_entries/{leaderboardEntryId} {
-        allow get, list: if true;
-        allow create, update, delete: if false; // Only writeable by backend (e.g., Cloud Functions)
-    }
-
-    /**
-     * @description Manages activities
-     * @path /activities
-     * @allow (get, list) Any user can read leaderboard entries.
-     * @deny (create, update, delete) Only backend services can modify leaderboard entries.
-     */
-    match /activities {
-        allow get, list: if true;
-        allow create, update, delete: if false; // Only writeable by backend (e.g., Cloud Functions)
-    }
-
-    // --- Helper Functions ---
-
-    /**
-     * @description Checks if the user is signed in.
-     * @return {boolean} True if the user is signed in, false otherwise.
-     */
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    /**
-     * @description Checks if the user is the owner of the document.
-     * @param {string} userId - The user ID to check against.
-     * @return {boolean} True if the user is the owner, false otherwise.
-     */
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
-    /**
-     * @description Checks if the user is the existing owner of the document.
-     * @param {string} userId - The user ID to check against.
-     * @return {boolean} True if the user is the owner and the document exists, false otherwise.
-     */
-    function isExistingOwner(userId) {
-      return isOwner(userId) && resource != null;
+      allow get, list: if true;
+      allow create, update, delete: if false; // TODO: Add owner validation once the schema is updated with an ownership field.
     }
   }
 }

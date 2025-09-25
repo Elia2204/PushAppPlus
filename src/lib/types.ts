@@ -13,5 +13,5 @@ export type Activity = {
   userName: string;
   userAvatar: string;
   action: 'completed' | 'skipped';
-  timestamp: Date; // Changed from Timestamp to Date for static data
+  timestamp: Timestamp;
 };
