@@ -5,6 +5,7 @@ export type User = {
   name: string;
   avatarUrl: string;
   score: number;
+  lastResponseTimestamp?: Timestamp;
 };
 
 export type Activity = {

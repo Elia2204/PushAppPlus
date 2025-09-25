@@ -36,7 +36,7 @@ export default function Leaderboard() {
   
   const { data: users, isLoading, error } = useCollection<User>(usersQuery);
 
-  const displayUsers = error ? placeholderUsers : users || [];
+  const displayUsers = error || !users ? placeholderUsers : users;
 
   const getRankIcon = (rank: number) => {
     if (rank === 0) return <Crown className="h-5 w-5 text-yellow-400" />;

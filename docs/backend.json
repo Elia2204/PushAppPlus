@@ -27,6 +27,11 @@
         "score": {
           "type": "number",
           "description": "The user's current score on the leaderboard."
+        },
+        "lastResponseTimestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of the user's last response to a challenge."
         }
       },
       "required": [

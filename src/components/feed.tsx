@@ -28,7 +28,7 @@ export default function Feed() {
 
   const { data: feedItems, isLoading, error } = useCollection<Activity>(activitiesQuery);
 
-  const displayItems = error ? placeholderFeed : feedItems || [];
+  const displayItems = error || !feedItems ? placeholderFeed : feedItems;
 
   if (isLoading && !feedItems) {
     return (
@@ -59,7 +59,7 @@ export default function Feed() {
                 </Avatar>
                 <div className="flex-1">
                   <p className="font-medium">
-                    {item.userName}{' '}
+                    {item.userName || `User-${item.userId.substring(0,5)}`}{' '}
                     <span className="font-normal text-muted-foreground">
                       {item.action === 'completed' ? 'ha completato.' : 'non ha completato.'}
                     </span>

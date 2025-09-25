@@ -5,26 +5,34 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Check, X, Dumbbell } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { useFirestore, useDoc, setDocumentNonBlocking, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
-import { doc, serverTimestamp, increment, collection } from 'firebase/firestore';
+import { useFirestore, useDoc, setDocumentNonBlocking, addDocumentNonBlocking, updateDocumentNonBlocking, useMemoFirebase } from '@/firebase';
+import { doc, serverTimestamp, increment, collection, Timestamp } from 'firebase/firestore';
 import type { User as FirebaseUser } from 'firebase/auth';
+import type { User } from '@/lib/types';
+import { isToday } from 'date-fns';
+
 
 type ResponseButtonsProps = {
     user: FirebaseUser;
 };
 
 export default function ResponseButtons({ user }: ResponseButtonsProps) {
-  const [responded, setResponded] = useState<'idle' | 'completed' | 'skipped'>('idle');
   const [pushupCount, setPushupCount] = useState(0);
   const { toast } = useToast();
   const firestore = useFirestore();
 
-  const userDocRef = useMemo(() => {
+  const userDocRef = useMemoFirebase(() => {
     if (!firestore || !user?.uid) return null;
     return doc(firestore, 'users', user.uid);
   }, [firestore, user?.uid]);
   
-  const { data: userData } = useDoc(userDocRef);
+  const { data: userData } = useDoc<User>(userDocRef);
+  
+  const hasRespondedToday = useMemo(() => {
+    if (!userData?.lastResponseTimestamp) return false;
+    return isToday(userData.lastResponseTimestamp.toDate());
+  }, [userData]);
+
 
   useEffect(() => {
     // This should only run on the client, after hydration
@@ -32,37 +40,29 @@ export default function ResponseButtons({ user }: ResponseButtonsProps) {
   }, []);
 
   const handleResponse = (response: 'completed' | 'skipped') => {
-    if (!userDocRef) return;
-    setResponded(response);
+    if (!userDocRef || !userData || !firestore) return;
 
     const activitiesCollection = collection(firestore, 'activities');
     
     const activityData = {
         userId: user.uid,
-        userName: userData?.name || 'Anonymous',
-        userAvatar: userData?.avatarUrl || `https://i.pravatar.cc/150?u=${user.uid}`,
+        userName: userData.name || `User-${user.uid.substring(0,5)}`,
+        userAvatar: userData.avatarUrl || `https://i.pravatar.cc/150?u=${user.uid}`,
         action: response,
         timestamp: serverTimestamp(),
     };
 
     addDocumentNonBlocking(activitiesCollection, activityData);
     
+    const userUpdateData: Partial<User> & {lastResponseTimestamp: Timestamp} = {
+        lastResponseTimestamp: Timestamp.now()
+    }
+    
     if (response === 'completed') {
-        updateDocumentNonBlocking(userDocRef, { score: increment(1) });
+        userUpdateData.score = increment(1);
     }
-
-    // Create a default user profile if it doesn't exist
-    if (!userData) {
-      const name = `User ${user.uid.substring(0, 5)}`;
-      const score = response === 'completed' ? 1 : 0;
-      setDocumentNonBlocking(userDocRef, {
-        name,
-        avatarUrl: `https://i.pravatar.cc/150?u=${user.uid}`,
-        score,
-        id: user.uid,
-      }, { merge: true });
-    }
-
+    
+    updateDocumentNonBlocking(userDocRef, userUpdateData);
 
     toast({
       title: 'Risposta salvata!',
@@ -79,7 +79,7 @@ export default function ResponseButtons({ user }: ResponseButtonsProps) {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        {responded === 'idle' ? (
+        {!hasRespondedToday ? (
           <div className="text-center">
             <div className="mb-8">
               <Dumbbell className="h-16 w-16 mx-auto text-primary mb-4" />
