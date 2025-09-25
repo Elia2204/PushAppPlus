@@ -1,10 +1,12 @@
 import { Timestamp } from "firebase/firestore";
 
-export type User = {
+export type UserProfile = {
   id: string;
   name: string;
+  email: string;
   avatarUrl: string;
   score: number;
+  streak: number;
   lastResponseTimestamp?: Timestamp;
 };
 

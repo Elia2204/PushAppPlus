@@ -66,14 +66,14 @@ export default function Home() {
       <main className="flex-1 w-full max-w-2xl mx-auto px-4 py-8 md:py-12">
         <header className="relative text-center mb-8 md:mb-12">
           <div className="flex flex-col items-center">
-            <h1 className="text-5xl md:text-7xl font-bold tracking-tight text-primary font-headline uppercase">
+            <h1 className="text-4xl md:text-6xl font-bold tracking-tight text-primary font-headline uppercase">
               PushApp
             </h1>
             <p className="text-muted-foreground mt-2 text-lg">
               La tua sfida quotidiana.
             </p>
           </div>
-          <div className="absolute top-0 right-0 flex items-center space-x-1 md:space-x-2">
+          <div className="absolute top-0 right-0 flex-col md:flex-row items-center space-y-1 md:space-y-0 md:space-x-1">
             <TooltipProvider>
                <Tooltip>
                 <TooltipTrigger asChild>

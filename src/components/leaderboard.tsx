@@ -10,8 +10,8 @@ import {
 } from '@/components/ui/table';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Medal, Crown } from 'lucide-react';
-import type { User as UserProfile } from '@/lib/types';
+import { Medal, Crown, Flame } from 'lucide-react';
+import type { UserProfile } from '@/lib/types';
 import { useFirestore, useMemoFirebase } from '@/firebase';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
@@ -77,7 +77,14 @@ export default function Leaderboard() {
                        <AvatarImage src={user.avatarUrl} alt={user.name} />
                        <AvatarFallback>{user.name ? user.name.charAt(0) : 'U'}</AvatarFallback>
                     </Avatar>
-                    <span className="font-medium">{user.name || `User ${user.id.substring(0,5)}`}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">{user.name || `User ${user.id.substring(0,5)}`}</span>
+                      {user.streak > 1 && (
+                        <span className="flex items-center gap-1 text-xs text-orange-500 font-semibold">
+                          <Flame className="h-4 w-4" /> {user.streak}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </TableCell>
                 <TableCell className="text-right font-bold text-lg text-primary">{user.score}</TableCell>              

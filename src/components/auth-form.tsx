@@ -56,9 +56,7 @@ export function AuthForm() {
         // This is a new user (first sign-in for any provider)
         const userRef = doc(firestore, 'users', user.uid);
         
-        // Use display name from provider, or form for email, or a fallback.
         const name = user.displayName || registerForm.getValues('name') || `User-${user.uid.substring(0,5)}`;
-        // Use photo URL from provider, or a fallback avatar.
         const avatar = user.photoURL || `https://i.pravatar.cc/150?u=${user.uid}`;
         
         setDocumentNonBlocking(userRef, {
@@ -67,7 +65,8 @@ export function AuthForm() {
             email: user.email,
             avatarUrl: avatar,
             score: 0,
-        }, { merge: true }); // Use merge to be safe, though it's a new user.
+            streak: 0, // Initialize streak
+        }, { merge: true });
 
         toast({
             title: 'Benvenuto!',
@@ -88,6 +87,7 @@ export function AuthForm() {
 
   const onRegisterSubmit = (data: z.infer<typeof registerSchema>) => {
     if (!auth) return;
+    // We don't need to update the user's display name here, as the onAuthStateChanged effect will handle profile creation.
     initiateEmailSignUp(auth, data.email, data.password);
     toast({ title: 'Registrazione in corso...' });
   };

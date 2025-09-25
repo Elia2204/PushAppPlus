@@ -8,8 +8,8 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useDoc, addDocumentNonBlocking, updateDocumentNonBlocking, useMemoFirebase } from '@/firebase';
 import { doc, serverTimestamp, increment, collection, Timestamp } from 'firebase/firestore';
 import type { User as FirebaseUser } from 'firebase/auth';
-import type { User } from '@/lib/types';
-import { isToday } from 'date-fns';
+import type { UserProfile } from '@/lib/types';
+import { isToday, isYesterday, subDays } from 'date-fns';
 
 
 type ResponseButtonsProps = {
@@ -26,11 +26,15 @@ export default function ResponseButtons({ user }: ResponseButtonsProps) {
     return doc(firestore, 'users', user.uid);
   }, [firestore, user?.uid]);
   
-  const { data: userData } = useDoc<User>(userDocRef);
+  const { data: userData } = useDoc<UserProfile>(userDocRef);
   
   const hasRespondedToday = useMemo(() => {
     if (!userData?.lastResponseTimestamp) return false;
-    return isToday(userData.lastResponseTimestamp.toDate());
+    // Ensure we are comparing with a proper Date object
+    const lastResponseDate = userData.lastResponseTimestamp instanceof Timestamp
+      ? userData.lastResponseTimestamp.toDate()
+      : new Date(userData.lastResponseTimestamp);
+    return isToday(lastResponseDate);
   }, [userData]);
 
 
@@ -54,12 +58,26 @@ export default function ResponseButtons({ user }: ResponseButtonsProps) {
 
     addDocumentNonBlocking(activitiesCollection, activityData);
     
-    const userUpdateData: Partial<User> & {lastResponseTimestamp: any} = { // Using `any` for serverTimestamp compatibility
+    const userUpdateData: Partial<UserProfile> & {lastResponseTimestamp: any} = {
         lastResponseTimestamp: serverTimestamp()
-    }
+    };
     
+    // Streak logic
+    const lastResponseDate = userData.lastResponseTimestamp?.toDate();
+    const currentStreak = userData.streak || 0;
+
     if (response === 'completed') {
         userUpdateData.score = increment(1);
+        // If they last responded yesterday, increment streak.
+        // Otherwise, if they haven't responded today, start a new streak.
+        if (lastResponseDate && isYesterday(lastResponseDate)) {
+            userUpdateData.streak = increment(1);
+        } else if (!lastResponseDate || !isToday(lastResponseDate)) {
+            userUpdateData.streak = 1;
+        }
+    } else { // response === 'skipped'
+        // Reset streak if they skip
+        userUpdateData.streak = 0;
     }
     
     updateDocumentNonBlocking(userDocRef, userUpdateData);
@@ -84,7 +102,7 @@ export default function ResponseButtons({ user }: ResponseButtonsProps) {
             <div className="mb-8">
               <Dumbbell className="h-16 w-16 mx-auto text-primary mb-4" />
               <p className="text-xl text-muted-foreground">Oggi devi fare:</p>
-              <p className="text-6xl md:text-7xl font-bold text-primary animate-scale-in">
+              <p className="text-5xl md:text-7xl font-bold text-primary animate-scale-in">
                 {pushupCount}
               </p>
               <p className="text-xl md:text-2xl font-headline uppercase text-muted-foreground">Flessioni</p>
@@ -92,7 +110,7 @@ export default function ResponseButtons({ user }: ResponseButtonsProps) {
             <p className="mb-6 font-semibold text-lg">Hai completato la sfida?</p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Button
-                className="h-20 md:h-24 text-xl md:text-2xl font-bold transition-transform duration-200 hover:scale-105"
+                className="h-16 md:h-20 text-lg md:text-xl font-bold transition-transform duration-200 hover:scale-105"
                 onClick={() => handleResponse('completed')}
               >
                 <Check className="mr-3 h-7 w-7" />
@@ -100,7 +118,7 @@ export default function ResponseButtons({ user }: ResponseButtonsProps) {
               </Button>
               <Button
                 variant="destructive"
-                className="h-20 md:h-24 text-xl md:text-2xl font-bold transition-transform duration-200 hover:scale-105"
+                className="h-16 md:h-20 text-lg md:text-xl font-bold transition-transform duration-200 hover:scale-105"
                 onClick={() => handleResponse('skipped')}
               >
                 <X className="mr-3 h-7 w-7" />

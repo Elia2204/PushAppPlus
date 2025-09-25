@@ -28,6 +28,10 @@
           "type": "number",
           "description": "The user's current score on the leaderboard."
         },
+        "streak": {
+          "type": "number",
+          "description": "The user's current streak of consecutive completed challenges."
+        },
         "lastResponseTimestamp": {
           "type": "string",
           "format": "date-time",
@@ -39,7 +43,8 @@
         "name",
         "email",
         "avatarUrl",
-        "score"
+        "score",
+        "streak"
       ]
     },
     "Activity": {
