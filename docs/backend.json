@@ -1,0 +1,198 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user in the PushApp application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity."
+        },
+        "username": {
+          "type": "string",
+          "description": "The user's display name."
+        },
+        "friendIds": {
+          "type": "array",
+          "description": "References to other Users who are friends with this user. (Relationship: User N:N User)",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "username"
+      ]
+    },
+    "PushNotification": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "PushNotification",
+      "type": "object",
+      "description": "Represents a push notification sent to users.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the PushNotification entity."
+        },
+        "sentAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the notification was sent.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "sentAt"
+      ]
+    },
+    "Response": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Response",
+      "type": "object",
+      "description": "Represents a user's response to a push notification.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Response entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User who submitted the response. (Relationship: User 1:N Response)"
+        },
+        "pushNotificationId": {
+          "type": "string",
+          "description": "Reference to the PushNotification to which the user is responding. (Relationship: PushNotification 1:N Response)"
+        },
+        "response": {
+          "type": "boolean",
+          "description": "The user's response: true for 'HO FATTO' (I did it), false for 'NON HO FATTO' (I didn't do it)."
+        },
+        "respondedAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the user responded.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "pushNotificationId",
+        "response",
+        "respondedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "LeaderboardEntry",
+      "type": "object",
+      "description": "Represents a single entry in the leaderboard for a user.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the LeaderboardEntry entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User for whom the leaderboard entry is. (Relationship: User 1:N LeaderboardEntry)"
+        },
+        "score": {
+          "type": "number",
+          "description": "The user's current score on the leaderboard."
+        },
+        "lastUpdatedAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the leaderboard entry was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "score",
+        "lastUpdatedAt"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profiles. The `userId` parameter represents the unique identifier for each user.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/push_notifications/{pushNotificationId}",
+        "definition": {
+          "entityName": "PushNotification",
+          "schema": {
+            "$ref": "#/backend/entities/PushNotification"
+          },
+          "description": "Stores push notifications sent to users. The `pushNotificationId` parameter represents the unique identifier for each notification.",
+          "params": [
+            {
+              "name": "pushNotificationId",
+              "description": "The unique identifier for the push notification."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/push_notifications/{pushNotificationId}/responses/{responseId}",
+        "definition": {
+          "entityName": "Response",
+          "schema": {
+            "$ref": "#/backend/entities/Response"
+          },
+          "description": "Stores user responses to push notifications. Includes denormalized 'userId' for authorization independence.  Responses are nested under their parent push notification. Includes denormalized `userId` for authorization.",
+          "params": [
+            {
+              "name": "pushNotificationId",
+              "description": "The unique identifier for the push notification."
+            },
+            {
+              "name": "responseId",
+              "description": "The unique identifier for the response."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/leaderboard_entries/{leaderboardEntryId}",
+        "definition": {
+          "entityName": "LeaderboardEntry",
+          "schema": {
+            "$ref": "#/backend/entities/LeaderboardEntry"
+          },
+          "description": "Stores leaderboard entries for each user. The `leaderboardEntryId` parameter represents the unique identifier for each leaderboard entry. Includes `userId` to identify the user.",
+          "params": [
+            {
+              "name": "leaderboardEntryId",
+              "description": "The unique identifier for the leaderboard entry."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "This Firestore data structure is designed for the PushApp application, focusing on efficient real-time updates for notifications, responses, feeds, and leaderboards. It prioritizes authorization independence and scalability by denormalizing necessary data and segregating data based on access requirements. Specifically, the `responses` subcollection under each `pushNotification` denormalizes user friendship data to ensure feed updates and leaderboard calculations can be performed securely and efficiently without complex security rules. By storing each user's response under a push notification, it supports QAPs via secure list operations, and access to responses is controlled through the `userId` field, ensuring only the user can modify their responses, and friends can view them.\n\nThe use of subcollections enables efficient querying and organization of data related to specific notifications and users. The structure supports the core features of the app: push notifications, response logging, shared feed, and leaderboard."
+  }
+}

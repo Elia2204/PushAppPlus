@@ -5,20 +5,57 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Check, X, Dumbbell } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useFirestore, useDoc, useUser } from '@/firebase';
+import { doc, setDoc, serverTimestamp, increment } from 'firebase/firestore';
+import type { User as FirebaseUser } from 'firebase/auth';
 
-export default function ResponseButtons() {
+type ResponseButtonsProps = {
+    user: FirebaseUser;
+};
+
+export default function ResponseButtons({ user }: ResponseButtonsProps) {
   const [responded, setResponded] = useState<'idle' | 'completed' | 'skipped'>('idle');
   const [pushupCount, setPushupCount] = useState(0);
   const { toast } = useToast();
+  const firestore = useFirestore();
+
+  const userDocRef = doc(firestore, 'users', user.uid);
+  const { data: userData } = useDoc(userDocRef);
 
   useEffect(() => {
-    // Generate a random number of push-ups for the daily challenge
-    // This will only run on the client, after the component has mounted.
-    setPushupCount(Math.floor(Math.random() * 41) + 10); // Random number between 10 and 50
+    setPushupCount(Math.floor(Math.random() * 41) + 10);
   }, []);
 
-  const handleResponse = (response: 'completed' | 'skipped') => {
+  const handleResponse = async (response: 'completed' | 'skipped') => {
     setResponded(response);
+
+    const activityRef = doc(collection(firestore, 'activities'));
+    
+    const activityData = {
+        userId: user.uid,
+        userName: userData?.name || 'Anonymous',
+        userAvatar: userData?.avatarUrl || `https://i.pravatar.cc/150?u=${user.uid}`,
+        action: response,
+        timestamp: serverTimestamp(),
+    };
+
+    await setDoc(activityRef, activityData);
+    
+    if (response === 'completed') {
+        await setDoc(userDocRef, { score: increment(1) }, { merge: true });
+    }
+
+    // Create a default user profile if it doesn't exist
+    if (!userData) {
+      const name = `User ${user.uid.substring(0, 5)}`;
+      await setDoc(userDocRef, {
+        name,
+        avatarUrl: `https://i.pravatar.cc/150?u=${user.uid}`,
+        score: response === 'completed' ? 1 : 0
+      }, { merge: true });
+    }
+
+
     toast({
       title: 'Risposta salvata!',
       description: `La tua attività è stata registrata. Ottimo lavoro!`,

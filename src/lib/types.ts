@@ -1,3 +1,5 @@
+import { Timestamp } from "firebase/firestore";
+
 export type User = {
   id: string;
   name: string;
@@ -5,9 +7,11 @@ export type User = {
   score: number;
 };
 
-export type FeedItem = {
+export type Activity = {
   id: string;
-  user: Pick<User, 'name' | 'avatarUrl'>;
+  userId: string;
+  userName: string;
+  userAvatar: string;
   action: 'completed' | 'skipped';
-  timestamp: Date;
+  timestamp: Timestamp;
 };
