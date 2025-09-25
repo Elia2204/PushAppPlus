@@ -4,37 +4,26 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { it } from 'date-fns/locale';
-import { useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, limit } from 'firebase/firestore';
-import { useFirestore } from '@/firebase';
 import { Activity } from '@/lib/types';
 
-export default function Feed() {
-  const firestore = useFirestore();
-  const q = useMemoFirebase(() => query(collection(firestore, 'activities'), orderBy('timestamp', 'desc'), limit(10)), [firestore]);
-  const { data: feedItems, isLoading } = useCollection<Activity>(q);
+const staticFeedItems: Activity[] = [
+    { id: '1', userId: '1', userName: 'Andrea', userAvatar: `https://i.pravatar.cc/150?u=andrea`, action: 'completed', timestamp: new Date(Date.now() - 1000 * 60 * 5) },
+    { id: '2', userId: '2', userName: 'Beatrice', userAvatar: `https://i.pravatar.cc/150?u=beatrice`, action: 'completed', timestamp: new Date(Date.now() - 1000 * 60 * 12) },
+    { id: '3', userId: '3', userName: 'Carlo', userAvatar: `https://i.pravatar.cc/150?u=carlo`, action: 'skipped', timestamp: new Date(Date.now() - 1000 * 60 * 30) },
+    { id: '4', userId: '4', userName: 'Diana', userAvatar: `https://i.pravatar.cc/150?u=diana`, action: 'completed', timestamp: new Date(Date.now() - 1000 * 60 * 60 * 2) },
+];
 
-  if (isLoading) {
-    return (
-      <Card className="shadow-lg bg-secondary/30 border-secondary">
-        <CardHeader>
-          <CardTitle>Feed Amici</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p>Caricamento...</p>
-        </CardContent>
-      </Card>
-    );
-  }
+export default function Feed() {
+  const feedItems = staticFeedItems;
 
   return (
-    <Card className="shadow-lg bg-secondary/30 border-secondary">
+    <Card className="shadow-lg bg-background/50 border-border/50">
       <CardHeader>
         <CardTitle>Feed Amici</CardTitle>
       </CardHeader>
       <CardContent>
         <ul className="space-y-4">
-          {feedItems && feedItems.map((item) => (
+          {feedItems.map((item) => (
             <li key={item.id} className="flex items-center space-x-4 p-3 bg-background/40 rounded-lg">
               <Avatar>
                 <AvatarImage src={item.userAvatar} alt={item.userName} data-ai-hint="person portrait"/>
@@ -48,7 +37,7 @@ export default function Feed() {
                   </span>
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  {item.timestamp ? formatDistanceToNow(item.timestamp.toDate(), { addSuffix: true, locale: it }) : 'Poco fa'}
+                  {formatDistanceToNow(item.timestamp, { addSuffix: true, locale: it })}
                 </p>
               </div>
               {item.action === 'completed' ? (

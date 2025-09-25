@@ -11,16 +11,19 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Medal, Crown } from 'lucide-react';
-import { useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, limit } from 'firebase/firestore';
-import { useFirestore } from '@/firebase';
 import { User } from '@/lib/types';
+
+const staticUsers: User[] = [
+  { id: '1', name: 'Andrea', avatarUrl: `https://i.pravatar.cc/150?u=andrea`, score: 125 },
+  { id: '2', name: 'Beatrice', avatarUrl: `https://i.pravatar.cc/150?u=beatrice`, score: 110 },
+  { id: '3', name: 'Carlo', avatarUrl: `https://i.pravatar.cc/150?u=carlo`, score: 95 },
+  { id: '4', name: 'Diana', avatarUrl: `https://i.pravatar.cc/150?u=diana`, score: 80 },
+  { id: '5', name: 'Elena', avatarUrl: `https://i.pravatar.cc/150?u=elena`, score: 72 },
+];
 
 
 export default function Leaderboard() {
-  const firestore = useFirestore();
-  const q = useMemoFirebase(() => query(collection(firestore, 'users'), orderBy('score', 'desc'), limit(10)), [firestore]);
-  const { data: users, isLoading } = useCollection<User>(q);
+  const users = staticUsers;
 
   const getRankIcon = (rank: number) => {
     if (rank === 0) return <Crown className="h-5 w-5 text-yellow-400" />;
@@ -29,21 +32,8 @@ export default function Leaderboard() {
     return <span className="font-mono text-sm text-muted-foreground">{rank + 1}</span>;
   };
 
-  if (isLoading) {
-    return (
-      <Card className="shadow-lg bg-secondary/30 border-secondary">
-        <CardHeader>
-          <CardTitle>Classifica</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p>Caricamento...</p>
-        </CardContent>
-      </Card>
-    );
-  }
-
   return (
-    <Card className="shadow-lg bg-secondary/30 border-secondary">
+    <Card className="shadow-lg bg-background/50 border-border/50">
       <CardHeader>
         <CardTitle>Classifica</CardTitle>
       </CardHeader>
@@ -57,8 +47,8 @@ export default function Leaderboard() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {users && users.map((user, index) => (
-              <TableRow key={user.id} className={index < 3 ? 'bg-background/40' : ''}>
+            {users.map((user, index) => (
+              <TableRow key={user.id} className={index < 3 ? 'bg-background/70' : ''}>
                 <TableCell className="font-medium">
                   <div className="flex items-center justify-center w-[24px]">
                     {getRankIcon(index)}
