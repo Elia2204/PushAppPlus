@@ -14,14 +14,13 @@ import { Medal, Crown } from 'lucide-react';
 import { User } from '@/lib/types';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
-import { useFirestore } from '@/firebase';
-import { useMemo } from 'react';
+import { useFirestore, useMemoFirebase } from '@/firebase';
 
 
 export default function Leaderboard() {
   const firestore = useFirestore();
 
-  const usersQuery = useMemo(() => {
+  const usersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(collection(firestore, 'users'), orderBy('score', 'desc'), limit(10));
   }, [firestore]);

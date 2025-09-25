@@ -7,13 +7,12 @@ import { it } from 'date-fns/locale';
 import { Activity } from '@/lib/types';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
-import { useFirestore } from '@/firebase';
-import { useMemo } from 'react';
+import { useFirestore, useMemoFirebase } from '@/firebase';
 
 export default function Feed() {
   const firestore = useFirestore();
   
-  const activitiesQuery = useMemo(() => {
+  const activitiesQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return query(collection(firestore, 'activities'), orderBy('timestamp', 'desc'), limit(20));
   }, [firestore]);
