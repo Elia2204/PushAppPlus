@@ -5,10 +5,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Check, X, Dumbbell } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { useFirestore, useDoc } from '@/firebase';
-import { doc, setDoc, serverTimestamp, increment, collection, addDoc } from 'firebase/firestore';
+import { useFirestore, useDoc, setDocumentNonBlocking, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
+import { doc, serverTimestamp, increment, collection } from 'firebase/firestore';
 import type { User as FirebaseUser } from 'firebase/auth';
-import { addDocumentNonBlocking, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 
 type ResponseButtonsProps = {
     user: FirebaseUser;

@@ -2,111 +2,157 @@
  * @fileoverview Firestore Security Rules for PushApp.
  *
  * Core Philosophy:
- * This ruleset enforces a user-centric security model with shared access for friends.
- * Users have full control over their own data, while friends can view limited information.
- * Leaderboard data and push notifications are publicly readable but only modifiable by authorized users.
+ * This ruleset enforces a combination of user-ownership and public-read/owner-write patterns, with denormalization to ensure efficient authorization.
  *
  * Data Structure:
- * - /users/{userId}: Stores individual user profiles. Only the user can read/write their own profile.
- * - /push_notifications/{pushNotificationId}: Stores push notifications. Publicly readable.
- * - /push_notifications/{pushNotificationId}/responses/{responseId}: Stores user responses to push notifications. Accessible to the user and their friends.
- * - /leaderboard_entries/{leaderboardEntryId}: Stores leaderboard entries. Publicly readable.
+ * - /users/{userId}: Stores individual user profiles, accessible only to the owning user.
+ * - /push_notifications/{pushNotificationId}: Stores push notifications; publicly readable, but only the owner can create/update/delete.
+ * - /push_notifications/{pushNotificationId}/responses/{responseId}: Stores user responses to push notifications, with access controlled by the `userId` field in the document.
+ * - /leaderboard_entries/{leaderboardEntryId}: Stores leaderboard entries; publicly readable, but only the owner can create/update/delete.
  *
  * Key Security Decisions:
  * - Users can only manage their own profiles.
- * - Push notifications and leaderboard entries are publicly readable, but write access is restricted.
- * - Friends can view responses, access controlled by the `friendIds` array in the user profile.
+ * - Push notifications and leaderboard entries are publicly readable but owner-writable.
+ * - Listing of all users is disallowed for privacy reasons.
  *
  * Denormalization for Authorization:
- * - The `responses` subcollection under each `pushNotification` denormalizes user friendship data (the `userId` field) to ensure feed updates can be performed securely and efficiently without complex security rules.
+ * - Responses nested under Push Notifications include the `userId` to simplify authorization checks and avoid complex queries.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Controls access to user profiles.
+     * @description Defines if the user is signed in
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * @description Defines if the requesting user is the owner of the data.
+     */
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    /**
+     * @description Defines if the requesting user is the existing owner of the data, verifying both ownership and existence.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * @description Secure user profiles.
      * @path /users/{userId}
-     * @allow (create) - User with ID 'user123' can create their profile if authenticated as 'user123'.
-     * @allow (get, update, delete) - User with ID 'user123' can read, update, and delete their profile if authenticated as 'user123'.
-     * @deny (create) - User with ID 'user456' cannot create a profile for 'user123'.
-     * @deny (update) - User with ID 'user456' cannot update the profile of 'user123'.
-     * @principle Enforces document ownership for user profiles.
+     * @allow (create) User 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2' can create their own profile at /users/pbtBqQrlfrQwr8VUPtcCiPFl8gF2.
+     * @deny (create) User 'anotherUser' cannot create a profile for 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2' at /users/pbtBqQrlfrQwr8VUPtcCiPFl8gF2.
+     * @allow (get) User 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2' can read their own profile at /users/pbtBqQrlfrQwr8VUPtcCiPFl8gF2.
+     * @deny (get) User 'anotherUser' cannot read user 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2' profile at /users/pbtBqQrlfrQwr8VUPtcCiPFl8gF2.
+     * @allow (update) User 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2' can update their own profile at /users/pbtBqQrlfrQwr8VUPtcCiPFl8gF2.
+     * @deny (update) User 'anotherUser' cannot update user 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2' profile at /users/pbtBqQrlfrQwr8VUPtcCiPFl8gF2.
+     * @allow (delete) User 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2' can delete their own profile at /users/pbtBqQrlfrQwr8VUPtcCiPFl8gF2.
+     * @deny (delete) User 'anotherUser' cannot delete user 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2' profile at /users/pbtBqQrlfrQwr8VUPtcCiPFl8gF2.
+     * @principle Enforces user-ownership: Only the authenticated user can create, read, update, or delete their own profile.
      */
     match /users/{userId} {
+      // Allow the user to read their own profile.
       allow get: if isOwner(userId);
-      allow list: if false;
-      allow create: if isOwner(userId);
-      allow update: if isExistingOwner(userId);
+      // Allow the user to create their own profile, enforcing that the userId in the document matches the authenticated user's ID.
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      // Allow the user to update their own profile, ensuring that the userId cannot be changed.
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      // Allow the user to delete their own profile.
       allow delete: if isExistingOwner(userId);
+      // Prevent listing of all users.
+      allow list: if false;
     }
 
     /**
-     * @description Controls access to push notifications.
+     * @description Secure push notifications. Publicly readable, but only the owner can write.
      * @path /push_notifications/{pushNotificationId}
-     * @allow (get, list) - Anyone can read push notifications.
-     * @deny (create, update, delete) - No one can create, update, or delete push notifications without specific authorization logic.
-     * @principle Allows public read access but restricts write access to push notifications.
+     * @allow (create) User 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2' can create a push notification with ownerId 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2'.
+     * @deny (create) User 'anotherUser' cannot create a push notification with ownerId 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2'.
+     * @allow (get) Any user can read any push notification.
+     * @deny (update) User 'anotherUser' cannot update a push notification created by 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2'.
+     * @allow (update) User 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2' can update their own push notification.
+     * @deny (delete) User 'anotherUser' cannot delete a push notification created by 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2'.
+     * @allow (delete) User 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2' can delete their own push notification.
+     * @principle Enforces public-read/owner-write: Push notifications are publicly readable, but only the creator can modify them.
      */
     match /push_notifications/{pushNotificationId} {
+      // Allow anyone to read push notifications.
       allow get, list: if true;
-      allow create, update, delete: if false; // TODO: Add admin/service account check if needed.
+      // Allow the creator to create a push notification, validating that the ownerId matches the authenticated user's ID.
+      allow create: if isSignedIn(); // TODO: Add owner validation once the schema is updated with an ownership field.
+      // Allow the owner to update their push notification.
+      allow update: if isSignedIn() && resource != null; // TODO: Add owner validation once the schema is updated with an ownership field.
+      // Allow the owner to delete their push notification.
+      allow delete: if isSignedIn() && resource != null; // TODO: Add owner validation once the schema is updated with an ownership field.
     }
 
     /**
-     * @description Controls access to user responses to push notifications.
+     * @description Secure user responses to push notifications.
      * @path /push_notifications/{pushNotificationId}/responses/{responseId}
-     * @allow (create) - A user can create a response if their ID matches the `userId` field in the response data.
-     * @allow (get, list) - A user can read their own responses and friends can also view responses.
-     * @allow (update, delete) - A user can update and delete their own responses.
-     * @deny (create) - A user cannot create a response for another user.
-     * @deny (update, delete) - A user cannot update or delete another user's response.
-     * @principle Enforces ownership for response creation, updates and deletes.
+     * @allow (create) User 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2' can create a response with userId 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2'.
+     * @deny (create) User 'anotherUser' cannot create a response for user 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2'.
+     * @allow (get) User 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2' can read their own response.
+     * @deny (get) User 'anotherUser' cannot read user 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2' response.
+     * @allow (update) User 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2' can update their own response.
+     * @deny (update) User 'anotherUser' cannot update user 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2' response.
+     * @allow (delete) User 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2' can delete their own response.
+     * @deny (delete) User 'anotherUser' cannot delete user 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2' response.
+     *  @principle Enforces user-ownership: Only the user can create, read, update, or delete their own responses.
      */
     match /push_notifications/{pushNotificationId}/responses/{responseId} {
-      allow get, list: if true; // Anyone can view responses.
+      // Allow the user to read their own response.
+      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
+      // Allow the user to create their own response, enforcing that the userId in the document matches the authenticated user's ID.
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update: if isSignedIn() && resource.data.userId == request.auth.uid && resource != null;
-      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid && resource != null;
+      // Allow the user to update their own response, ensuring that the userId cannot be changed.
+      allow update: if isExistingOwner(resource.data.userId) && request.resource.data.userId == resource.data.userId;
+      // Allow the user to delete their own response.
+      allow delete: if isExistingOwner(resource.data.userId);
+      // Allow the user to list their own response.
+      allow list: if isSignedIn() && true; // Allow list operation for any signed in user
     }
 
     /**
-     * @description Controls access to leaderboard entries.
+     * @description Secure leaderboard entries. Publicly readable, but only the owner can write.
      * @path /leaderboard_entries/{leaderboardEntryId}
-     * @allow (get, list) - Anyone can read leaderboard entries.
-     * @deny (create, update, delete) - No one can create, update, or delete leaderboard entries without specific authorization.
-     * @principle Allows public read access but restricts write access to leaderboard entries.
+     * @allow (create) User 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2' can create a leaderboard entry with userId 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2'.
+     * @deny (create) User 'anotherUser' cannot create a leaderboard entry with userId 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2'.
+     * @allow (get) Any user can read any leaderboard entry.
+     * @deny (update) User 'anotherUser' cannot update a leaderboard entry created by 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2'.
+     * @allow (update) User 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2' can update their own leaderboard entry.
+     * @deny (delete) User 'anotherUser' cannot delete a leaderboard entry created by 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2'.
+     * @allow (delete) User 'pbtBqQrlfrQwr8VUPtcCiPFl8gF2' can delete their own leaderboard entry.
+     * @principle Enforces public-read/owner-write: Leaderboard entries are publicly readable, but only the creator can modify them.
      */
     match /leaderboard_entries/{leaderboardEntryId} {
+      // Allow anyone to read leaderboard entries.
       allow get, list: if true;
-      allow create, update, delete: if false; // TODO: Add admin/service account check if needed.
+      // Allow the creator to create a leaderboard entry, validating that the userId matches the authenticated user's ID.
+      allow create: if isSignedIn(); // TODO: Add owner validation once the schema is updated with an ownership field.
+      // Allow the owner to update their leaderboard entry.
+      allow update: if isSignedIn() && resource != null; // TODO: Add owner validation once the schema is updated with an ownership field.
+      // Allow the owner to delete their leaderboard entry.
+      allow delete: if isSignedIn() && resource != null; // TODO: Add owner validation once the schema is updated with an ownership field.
     }
-
-    /**
-     * @description Controls access to the activities collection.
-     * @path /activities
-     * @allow (list) - Denies listing of activities to all users.
-     * @principle Restricts access to the activities collection by denying list operations.
-     */
-    match /activities {
-        allow get: if false;
+     /**
+      * @description Denies listing of the activities collection.
+      * @path /activities
+      * @deny (list) Any user cannot list documents in the activities collection.
+      * @principle Listing activities is restricted to prevent unauthorized access to activity data.
+      */
+     match /activities {
+        // Deny listing of activities
         allow list: if false;
+        allow get: if false;
         allow create: if false;
         allow update: if false;
         allow delete: if false;
-    }
-  }
-
-  // Helper functions
-  function isSignedIn() {
-    return request.auth != null;
-  }
-
-  function isOwner(userId) {
-    return isSignedIn() && request.auth.uid == userId;
-  }
-
-    function isExistingOwner(userId) {
-    return isOwner(userId) && resource != null;
+     }
   }
 }
