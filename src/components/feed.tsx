@@ -5,7 +5,8 @@ import { formatDistanceToNow } from 'date-fns';
 import { it } from 'date-fns/locale';
 import type { Activity } from '@/lib/types';
 import Image from 'next/image';
-import { Timestamp } from 'firebase/firestore';
+import { Timestamp, collection, query, orderBy } from 'firebase/firestore';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 
 const MOCK_ACTIVITIES: Activity[] = [
   {
