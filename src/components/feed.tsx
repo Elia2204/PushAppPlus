@@ -5,47 +5,20 @@ import { formatDistanceToNow } from 'date-fns';
 import { it } from 'date-fns/locale';
 import type { Activity } from '@/lib/types';
 import Image from 'next/image';
-import { Timestamp } from 'firebase/firestore';
-
-// Dati statici di esempio per risolvere il problema dei permessi di Firestore.
-const MOCK_ACTIVITIES: Activity[] = [
-  {
-    id: '1',
-    userId: 'user1',
-    userName: 'Elena',
-    userAvatar: 'https://i.pravatar.cc/150?u=elena',
-    action: 'completed',
-    photoUrl: 'https://picsum.photos/seed/pushup1/600/600',
-    challengeText: '35 Flessioni',
-    timestamp: Timestamp.fromDate(new Date(Date.now() - 10 * 60 * 1000)), // 10 minutes ago
-  },
-  {
-    id: '2',
-    userId: 'user2',
-    userName: 'Marco',
-    userAvatar: 'https://i.pravatar.cc/150?u=marco',
-    action: 'completed',
-    photoUrl: 'https://picsum.photos/seed/pushup2/600/600',
-    challengeText: '28 Flessioni',
-    timestamp: Timestamp.fromDate(new Date(Date.now() - 55 * 60 * 1000)), // 55 minutes ago
-  },
-  {
-    id: '3',
-    userId: 'user3',
-    userName: 'Giulia',
-    userAvatar: 'https://i.pravatar.cc/150?u=giulia',
-    action: 'completed',
-    photoUrl: 'https://picsum.photos/seed/pushup3/600/600',
-    challengeText: '42 Flessioni',
-    timestamp: Timestamp.fromDate(new Date(Date.now() - 3 * 60 * 60 * 1000)), // 3 hours ago
-  },
-];
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, query, orderBy, limit } from 'firebase/firestore';
 
 
 export default function Feed() {
-  // Utilizziamo i dati statici invece di chiamare useCollection
-  const feedItems = MOCK_ACTIVITIES;
-  const isLoading = false; // Non c'è più caricamento da Firestore
+  const firestore = useFirestore();
+
+  const activitiesQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'activities'), orderBy('timestamp', 'desc'), limit(50));
+  }, [firestore]);
+
+  const { data: feedItems, isLoading } = useCollection<Activity>(activitiesQuery);
+
 
   if (isLoading) {
     return (

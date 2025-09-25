@@ -11,53 +11,19 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Medal, Crown, Flame } from 'lucide-react';
 import type { UserProfile } from '@/lib/types';
-import { useMemo } from 'react';
-
-// Utilizzo di dati statici per risolvere il problema dei permessi di Firestore.
-const MOCK_USERS: UserProfile[] = [
-    {
-      id: 'user3',
-      name: 'Giulia',
-      email: '',
-      avatarUrl: 'https://i.pravatar.cc/150?u=giulia',
-      score: 25,
-      streak: 5,
-    },
-    {
-      id: 'user1',
-      name: 'Elena',
-      email: '',
-      avatarUrl: 'https://i.pravatar.cc/150?u=elena',
-      score: 22,
-      streak: 3,
-    },
-    {
-      id: 'user2',
-      name: 'Marco',
-      email: '',
-      avatarUrl: 'https://i.pravatar.cc/150?u=marco',
-      score: 18,
-      streak: 0,
-    },
-    {
-      id: 'user4',
-      name: 'Leo',
-      email: '',
-      avatarUrl: 'https://i.pravatar.cc/150?u=leo',
-      score: 15,
-      streak: 1,
-    }
-];
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, query, orderBy } from 'firebase/firestore';
 
 
 export default function Leaderboard() {
+  const firestore = useFirestore();
   
-  // Utilizziamo i dati statici invece di chiamare useCollection
-  const users = useMemo(() => {
-    return MOCK_USERS.sort((a, b) => b.score - a.score);
-  }, []);
-  
-  const isLoading = false; // Non c'è più caricamento da Firestore
+  const usersQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'users'), orderBy('score', 'desc'));
+  }, [firestore]);
+
+  const { data: users, isLoading } = useCollection<UserProfile>(usersQuery);
 
   const getRankIcon = (rank: number) => {
     if (rank === 0) return <Crown className="h-5 w-5 text-yellow-400" />;
