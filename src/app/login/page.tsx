@@ -5,19 +5,18 @@ import { useUser } from '@/firebase/auth/use-user';
 import { useEffect } from 'react';
 
 export default function LoginPage() {
-  const { user, isUserLoading } = useUser();
+  const { user, loading: isUserLoading } = useUser();
   const router = useRouter();
 
   useEffect(() => {
-    // Solo quando il caricamento è finito e l'utente esiste, reindirizza.
+    // Only redirect when loading is finished and a user exists.
     if (!isUserLoading && user) {
       router.push('/');
     }
   }, [user, isUserLoading, router]);
 
-  // Mostra il caricamento finché lo stato non è definito.
-  // Se l'utente è già loggato, la schermata di caricamento persisterà
-  // fino a quando l'useEffect non completerà il reindirizzamento.
+  // While loading, or if the user is logged in (and about to be redirected), show a loading screen.
+  // This prevents the login form from flashing briefly for an already logged-in user.
   if (isUserLoading || user) {
      return (
       <div className="flex items-center justify-center min-h-screen bg-background">
@@ -26,8 +25,8 @@ export default function LoginPage() {
     );
   }
 
-  // A questo punto, il caricamento è finito e l'utente non è loggato.
-  // Mostra il modulo di login.
+  // At this point, loading is finished and there is no user.
+  // Show the login form.
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
        <div className="w-full max-w-md">

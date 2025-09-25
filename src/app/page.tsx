@@ -20,13 +20,13 @@ import {
 
 
 export default function Home() {
-  const { user, isUserLoading } = useUser();
+  const { user, loading: isUserLoading } = useUser();
   const router = useRouter();
   const auth = getAuth();
   const { toast } = useToast();
 
   useEffect(() => {
-    // Solo quando il caricamento è finito e l'utente NON esiste, reindirizza.
+    // Only redirect when loading is finished and there is no user.
     if (!isUserLoading && !user) {
       router.push('/login');
     }
@@ -39,7 +39,7 @@ export default function Home() {
         title: 'Disconnesso',
         description: 'Sei stato disconnesso con successo.',
       });
-      // L'useEffect sopra gestirà il reindirizzamento a /login
+      // The useEffect above will handle the redirect to /login
     } catch (error) {
        toast({
         variant: "destructive",
@@ -49,9 +49,8 @@ export default function Home() {
     }
   };
 
-  // Mostra il caricamento finché lo stato non è definito.
-  // Se l'utente non è loggato, la schermata di caricamento persisterà
-  // fino a quando l'useEffect non completerà il reindirizzamento.
+  // While loading, or if there is no user (and about to be redirected), show a loading screen.
+  // This prevents the page from flashing briefly before the redirect happens.
   if (isUserLoading || !user) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-background">
@@ -60,7 +59,7 @@ export default function Home() {
     );
   }
 
-  // A questo punto, il caricamento è finito e l'utente è autenticato.
+  // At this point, loading is finished and the user is authenticated.
   return (
     <div className="flex flex-col min-h-screen bg-background">
       <main className="flex-1 w-full max-w-2xl mx-auto px-4 py-8 md:py-12">
