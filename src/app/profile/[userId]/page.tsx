@@ -4,37 +4,28 @@ import React from 'react';
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/firebase/auth/use-user';
-import type { UserProfile } from '@/lib/types';
+import type { UserProfile, Activity } from '@/lib/types';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import Image from 'next/image';
-
-// Dati statici di esempio per un profilo utente
-const MOCK_USER_PROFILE: UserProfile = {
-    id: '1',
-    name: 'Elia',
-    email: 'elia.conto@esempio.com',
-    avatarUrl: 'https://i.pravatar.cc/150?u=elia',
-    score: 102,
-    streak: 12,
-};
-
-// Dati statici di esempio per le attività
-const MOCK_ACTIVITIES = [
-    { id: '1', photoUrl: 'https://picsum.photos/seed/1/600/600' },
-    { id: '2', photoUrl: 'https://picsum.photos/seed/2/600/600' },
-    { id: '3', photoUrl: 'https://picsum.photos/seed/3/600/600' },
-    { id: '4', photoUrl: 'https://picsum.photos/seed/4/600/600' },
-    { id: '5', photoUrl: 'https://picsum.photos/seed/5/600/600' },
-    { id: '6', photoUrl: 'https://picsum.photos/seed/6/600/600' },
-];
+import { useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
+import { doc, collection, query, where, orderBy } from 'firebase/firestore';
 
 
 function UserActivityFeed({ userId }: { userId: string }) {
-    // Usiamo dati statici per evitare errori di permessi
-    const activities = MOCK_ACTIVITIES;
-    const isLoading = false;
+    const firestore = useFirestore();
+
+    const activitiesQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return query(
+            collection(firestore, 'activities'),
+            where('userId', '==', userId),
+            orderBy('timestamp', 'desc')
+        );
+    }, [firestore, userId]);
+    
+    const { data: activities, isLoading } = useCollection<Activity>(activitiesQuery);
     
     if (isLoading) {
         return <p className="text-center text-muted-foreground mt-4">Caricamento attività...</p>;
@@ -46,10 +37,10 @@ function UserActivityFeed({ userId }: { userId: string }) {
 
     return (
         <div className="grid grid-cols-3 gap-1">
-            {activities.map(activity => (
+            {activities.filter(a => a.photoUrl).map(activity => (
                 <div key={activity.id} className="relative aspect-square">
                     <Image 
-                        src={activity.photoUrl} 
+                        src={activity.photoUrl!} 
                         alt="Foto attività" 
                         fill
                         className="object-cover"
@@ -61,21 +52,27 @@ function UserActivityFeed({ userId }: { userId: string }) {
     );
 }
 
-export default function UserProfilePage({ params }: { params: Promise<{ userId: string }> }) {
+export default function UserProfilePage({ params }: { params: { userId: string } }) {
   const { user: currentUser, loading: isUserLoading } = useUser();
   const router = useRouter();
-  const { userId } = React.use(params);
+  const firestore = useFirestore();
+  const { userId } = params;
 
   useEffect(() => {
     // Redirect alla pagina del profilo principale se l'utente sta visualizzando il proprio profilo pubblico
-    if (currentUser && currentUser.uid === userId) {
+    if (!isUserLoading && currentUser && currentUser.uid === userId) {
       router.replace('/profile');
     }
-  }, [currentUser, userId, router]);
+  }, [currentUser, userId, router, isUserLoading]);
 
-  // Usiamo i dati statici di esempio invece di caricarli da Firestore
-  const userProfile = MOCK_USER_PROFILE;
-  const isLoading = false; // Dato che usiamo dati statici, non c'è caricamento
+  const userDocRef = useMemoFirebase(() => {
+    if (!firestore || !userId) return null;
+    return doc(firestore, 'users', userId);
+  }, [firestore, userId]);
+
+  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userDocRef);
+  
+  const isLoading = isUserLoading || isProfileLoading;
   
   if (isLoading) {
     return (
@@ -103,7 +100,11 @@ export default function UserProfilePage({ params }: { params: Promise<{ userId: 
 
   // Non renderizzare la pagina se l'utente sta visualizzando il proprio profilo pubblico, attendi il redirect
   if (currentUser && currentUser.uid === userId) {
-    return null;
+    return (
+        <div className="flex items-center justify-center min-h-screen bg-background">
+            <p className="text-foreground">Reindirizzamento...</p>
+        </div>
+    );
   }
 
   return (

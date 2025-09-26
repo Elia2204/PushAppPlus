@@ -46,16 +46,20 @@ const profileSchema = z.object({
 const AVATAR_COUNT = 15;
 const avatars = Array.from({ length: AVATAR_COUNT }, (_, i) => `https://i.pravatar.cc/150?u=person${i}`);
 
-// Utilizziamo dati statici per il feed delle attività per evitare errori di permessi
-const MOCK_ACTIVITIES = [
-    { id: '1', photoUrl: 'https://picsum.photos/seed/1/600/600' },
-    { id: '2', photoUrl: 'https://picsum.photos/seed/2/600/600' },
-    { id: '3', photoUrl: 'https://picsum.photos/seed/3/600/600' },
-];
-
 function UserActivityFeed({ userId }: { userId: string }) {
-    const activities = MOCK_ACTIVITIES;
-    const isLoading = false;
+    const firestore = useFirestore();
+
+    const activitiesQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return query(
+            collection(firestore, 'activities'),
+            where('userId', '==', userId),
+            orderBy('timestamp', 'desc'),
+            limit(12)
+        );
+    }, [firestore, userId]);
+    
+    const { data: activities, isLoading } = useCollection<Activity>(activitiesQuery);
     
     if (isLoading) {
         return <p className="text-center text-muted-foreground mt-4">Caricamento attività...</p>;
@@ -67,10 +71,10 @@ function UserActivityFeed({ userId }: { userId: string }) {
 
     return (
         <div className="grid grid-cols-3 gap-1">
-            {activities.map(activity => (
+            {activities.filter(a => a.photoUrl).map(activity => (
                 <div key={activity.id} className="relative aspect-square">
                     <Image 
-                        src={activity.photoUrl} 
+                        src={activity.photoUrl!} 
                         alt="Foto attività" 
                         fill
                         className="object-cover rounded-md"
