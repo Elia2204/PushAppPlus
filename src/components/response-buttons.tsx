@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Camera, Check, RefreshCw, Send, X, Loader2, SwitchCamera } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { useDatabase, updateRtdbNonBlocking, pushRtdbNonBlocking, useMemoFirebase, runTransaction } from '@/firebase';
+import { useDatabase, updateRtdbNonBlocking, useMemoFirebase, runTransaction } from '@/firebase';
 import { ref, serverTimestamp, push } from 'firebase/database';
 import type { User as FirebaseUser } from 'firebase/auth';
 import type { UserProfile } from '@/lib/types';
@@ -154,10 +154,12 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             };
         });
         
+        // Correct way to push data and get a key
         const activityCollection = ref(db, 'activities');
-        const newActivityRef = push(activityCollection);
+        const newActivityRef = push(activityCollection); // Generate a new reference with a unique key
+        
         const newActivityData = {
-            id: newActivityRef.key,
+            id: newActivityRef.key, // Use the key from the new reference
             userId: user.uid,
             userName: userData.name,
             userAvatar: userData.avatarUrl,
@@ -167,6 +169,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             createdAt: serverTimestamp(),
         };
 
+        // Now, set the data at that new reference
         await updateRtdbNonBlocking(newActivityRef, newActivityData);
         
         toast({
@@ -355,3 +358,5 @@ function Countdown() {
     </Card>
   )
 }
+
+    
