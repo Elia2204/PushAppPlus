@@ -1,7 +1,7 @@
 'use client';
 
 import { useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, limit } from 'firebase/firestore';
+import { collection, query, orderBy, limit, Timestamp } from 'firebase/firestore';
 import type { Activity } from '@/lib/types';
 import { useFirestore } from '@/firebase';
 import { Card, CardHeader, CardContent, CardFooter } from '@/components/ui/card';
@@ -13,8 +13,8 @@ import { MessageCircle, ThumbsUp, Heart } from 'lucide-react';
 import Link from 'next/link';
 
 function ActivityCard({ activity }: { activity: Activity }) {
-  const timeAgo = activity.timestamp
-    ? formatDistanceToNow(activity.timestamp.toDate(), { addSuffix: true, locale: it })
+  const timeAgo = activity.createdAt
+    ? formatDistanceToNow(new Date(activity.createdAt), { addSuffix: true, locale: it })
     : 'Poco fa';
 
   return (
@@ -81,7 +81,7 @@ export default function Feed() {
     if (!firestore) return null;
     return query(
       collection(firestore, 'activities'),
-      orderBy('timestamp', 'desc'),
+      orderBy('createdAt', 'desc'),
       limit(20) // Limit to the last 20 activities
     );
   }, [firestore]);

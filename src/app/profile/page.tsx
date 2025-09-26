@@ -54,7 +54,7 @@ function UserActivityFeed({ userId }: { userId: string }) {
         return query(
             collection(firestore, 'activities'),
             where('userId', '==', userId),
-            orderBy('timestamp', 'desc'),
+            orderBy('createdAt', 'desc'),
             limit(12)
         );
     }, [firestore, userId]);

@@ -18,5 +18,5 @@ export type Activity = {
   action: 'completed' | 'skipped';
   photoUrl?: string; // Optional, only for 'completed'
   challengeText: string;
-  timestamp: Timestamp;
+  createdAt: number; // Changed from timestamp: Timestamp
 };

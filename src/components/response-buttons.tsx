@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Camera, Check, RefreshCw, Send, X, Loader2, SwitchCamera } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, addDocumentNonBlocking, updateDocumentNonBlocking, useMemoFirebase } from '@/firebase';
-import { doc, collection, Timestamp, serverTimestamp } from 'firebase/firestore';
+import { doc, collection, serverTimestamp, Timestamp } from 'firebase/firestore';
 import type { User as FirebaseUser } from 'firebase/auth';
 import type { UserProfile } from '@/lib/types';
 import { isToday, isYesterday } from 'date-fns';
@@ -138,17 +138,20 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         await uploadString(storageRef, photo, 'data_url');
         const photoUrl = await getDownloadURL(storageRef);
 
-        const userUpdateData: any = {
+        const lastResponseDate = userData.lastResponseTimestamp?.toDate();
+        let newStreak = userData.streak || 0;
+
+        if (lastResponseDate && isYesterday(lastResponseDate)) {
+            newStreak = (userData.streak || 0) + 1;
+        } else if (!lastResponseDate || !isToday(lastResponseDate)) {
+            newStreak = 1;
+        }
+
+        const userUpdateData = {
             lastResponseTimestamp: serverTimestamp(),
             score: (userData.score || 0) + 1,
+            streak: newStreak,
         };
-
-        const lastResponseDate = userData.lastResponseTimestamp?.toDate();
-        if (lastResponseDate && isYesterday(lastResponseDate)) {
-            userUpdateData.streak = (userData.streak || 0) + 1;
-        } else if (!lastResponseDate || !isToday(lastResponseDate)) {
-            userUpdateData.streak = 1;
-        }
         
         await updateDocumentNonBlocking(userDocRef, userUpdateData);
         
@@ -162,7 +165,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
                 action: 'completed',
                 photoUrl: photoUrl,
                 challengeText: `${pushupCount} Flessioni`,
-                timestamp: serverTimestamp(),
+                createdAt: Date.now(),
             });
         }
         
@@ -204,7 +207,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         userAvatar: userData.avatarUrl,
         action: 'skipped',
         challengeText: `${pushupCount} Flessioni`,
-        timestamp: serverTimestamp(),
+        createdAt: Date.now(),
     });
     
     toast({
