@@ -14,9 +14,9 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useAuth, useFirestore, setDocumentNonBlocking } from '@/firebase';
+import { useAuth, useDatabase, setRtdbNonBlocking } from '@/firebase';
 import { initiateEmailSignIn, initiateEmailSignUp, initiateGoogleSignIn } from '@/firebase/non-blocking-login';
-import { doc } from 'firebase/firestore';
+import { ref } from 'firebase/database';
 import { useToast } from '@/hooks/use-toast';
 import { useEffect, useState } from 'react';
 import { onAuthStateChanged, User as FirebaseUser, getAuth, signInWithEmailAndPassword, linkWithCredential, AuthError, OAuthCredential } from 'firebase/auth';
@@ -34,7 +34,7 @@ const registerSchema = z.object({
 
 export function AuthForm() {
   const auth = useAuth();
-  const firestore = useFirestore();
+  const db = useDatabase();
   const { toast } = useToast();
   const [googleCredential, setGoogleCredential] = useState<OAuthCredential | null>(null);
 
@@ -49,41 +49,36 @@ export function AuthForm() {
   });
 
   useEffect(() => {
-    if (!auth || !firestore) return;
+    if (!auth || !db) return;
 
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       // Check if this is a new user
       if (user && user.metadata.creationTime === user.metadata.lastSignInTime) {
-        const userRef = doc(firestore, 'users', user.uid);
+        const userRef = ref(db, `users/${user.uid}`);
         
-        // Determine the name and avatar, prioritizing Google's info, then registration form, then defaults.
         const name = user.displayName || registerForm.getValues('name') || `User-${user.uid.substring(0,5)}`;
         const avatar = user.photoURL || `https://i.pravatar.cc/150?u=${user.uid}`;
         
-        // Create the user profile document in Firestore
-        setDocumentNonBlocking(userRef, {
+        setRtdbNonBlocking(userRef, {
             id: user.uid,
             name: name,
             email: user.email,
             avatarUrl: avatar,
             score: 0,
             streak: 0,
-        }, { merge: true }); // Use merge to be safe, though it's a new user.
+        });
       }
     });
 
     return () => unsubscribe();
-  }, [auth, firestore, registerForm, toast]);
+  }, [auth, db, registerForm, toast]);
 
   const handleAuthError = (error: AuthError & { credential?: OAuthCredential }) => {
-    // This specific error code means a user tried to sign in with Google
-    // but an account with that email already exists, likely created with a password.
     if (error.code === 'auth/account-exists-with-different-credential') {
         const email = error.customData?.email;
         if (email) {
             loginForm.setValue('email', email);
         }
-        // Store the Google credential. We'll need it to link the accounts.
         setGoogleCredential(error.credential || null);
         toast({
             variant: 'destructive',
@@ -110,24 +105,19 @@ export function AuthForm() {
   const onLoginSubmit = async (data: z.infer<typeof loginSchema>) => {
     if (!auth) return;
     
-    // If we have a pending Google credential, it means the user needs to link their accounts.
     if (googleCredential) {
       try {
-        // First, sign the user in with their existing email and password.
         const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
-        // Then, link the new Google credential to the existing account.
         await linkWithCredential(userCredential.user, googleCredential);
         toast({
           title: 'Account collegato!',
           description: 'Il tuo account Google è stato collegato con successo.',
         });
-        setGoogleCredential(null); // Clear the pending credential after successful linking
+        setGoogleCredential(null); 
       } catch (error: any) {
-        // Handle errors during the linking process (e.g., wrong password).
         handleAuthError(error);
       }
     } else {
-      // If there's no pending credential, it's a standard email sign-in.
       initiateEmailSignIn(auth, data.email, data.password, handleAuthError);
     }
   };
@@ -139,7 +129,7 @@ export function AuthForm() {
   
   const handleGoogleSignIn = () => {
     if (!auth) return;
-    setGoogleCredential(null); // Reset any pending credential before a new attempt
+    setGoogleCredential(null); 
     initiateGoogleSignIn(auth, handleAuthError);
   }
 
@@ -247,9 +237,9 @@ export function AuthForm() {
             <path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8c-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4C12.955 4 4 12.955 4 24s8.955 20 20 20s20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z" />
             <path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4C16.318 4 9.656 8.337 6.306 14.691z" />
             <path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238C29.211 35.091 26.715 36 24 36c-5.222 0-9.618-3.317-11.28-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z" />
-            <path fill="#1976D2" d="M43.611 20.083H24v8h11.303c-.792 2.237-2.231 4.166-4.087 5.571l6.19 5.238C42.021 35.626 44 30.034 44 24c0-1.341-.138-2.65-.389-3.917z" />
+            <path fill="#1976D2" d="M43.611 20.083H24v8h11.303c-0.792 2.237-2.231 4.166-4.087 5.571l6.19 5.238C41.311 36.626 44 30.651 44 24c0-1.341-.138-2.65-.389-3.917z" />
         </svg>
-        Google
+        Accedi con Google
       </Button>
     </Tabs>
   );

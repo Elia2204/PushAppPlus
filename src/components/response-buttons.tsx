@@ -4,12 +4,12 @@ import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Camera, Check, RefreshCw, Send, X, Loader2, SwitchCamera } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { useFirestore, addDocumentNonBlocking, updateDocumentNonBlocking, useMemoFirebase } from '@/firebase';
-import { doc, collection, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { useDatabase, updateRtdbNonBlocking, pushRtdbNonBlocking, useMemoFirebase } from '@/firebase';
+import { ref } from 'firebase/database';
 import type { User as FirebaseUser } from 'firebase/auth';
 import type { UserProfile } from '@/lib/types';
 import { isToday, isYesterday } from 'date-fns';
-import { getStorage, ref, uploadString, getDownloadURL } from 'firebase/storage';
+import { getStorage, ref as storageRef, uploadString, getDownloadURL } from 'firebase/storage';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -28,13 +28,13 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { toast } = useToast();
-  const firestore = useFirestore();
+  const db = useDatabase();
   const storage = getStorage();
 
   const userDocRef = useMemoFirebase(() => {
-    if (!firestore || !user?.uid) return null;
-    return doc(firestore, 'users', user.uid);
-  }, [firestore, user?.uid]);
+    if (!db || !user?.uid) return null;
+    return ref(db, `users/${user.uid}`);
+  }, [db, user?.uid]);
 
   const streamRef = useRef<MediaStream | null>(null);
 
@@ -57,7 +57,6 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         return;
       }
       
-      // Stop previous stream if it exists
       if (streamRef.current) {
         streamRef.current.getTracks().forEach(track => track.stop());
       }
@@ -107,7 +106,6 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
       canvas.height = video.videoHeight;
       const context = canvas.getContext('2d');
       if (context) {
-        // Flip the image horizontally for a mirror effect only if using the front camera
         if (facingMode === 'user') {
           context.translate(video.videoWidth, 0);
           context.scale(-1, 1);
@@ -125,7 +123,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
   }
   
   const uploadAndSubmit = async () => {
-    if (!photo || !userDocRef || !userData || !firestore) return;
+    if (!photo || !userDocRef || !userData || !db) return;
 
     setIsUploading(true);
     toast({
@@ -134,11 +132,12 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
     });
 
     try {
-        const storageRef = ref(storage, `challenges/${user.uid}/${new Date().toISOString()}.jpg`);
-        await uploadString(storageRef, photo, 'data_url');
-        const photoUrl = await getDownloadURL(storageRef);
+        const fileRef = storageRef(storage, `challenges/${user.uid}/${new Date().toISOString()}.jpg`);
+        await uploadString(fileRef, photo, 'data_url');
+        const photoUrl = await getDownloadURL(fileRef);
 
-        const lastResponseDate = userData.lastResponseTimestamp?.toDate();
+        const lastResponseDate = userData.lastResponseTimestamp ? new Date(userData.lastResponseTimestamp) : null;
+
         let newStreak = userData.streak || 0;
 
         if (lastResponseDate && isYesterday(lastResponseDate)) {
@@ -148,25 +147,27 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         }
 
         const userUpdateData = {
-            lastResponseTimestamp: serverTimestamp(),
+            lastResponseTimestamp: Date.now(),
             score: (userData.score || 0) + 1,
             streak: newStreak,
         };
         
-        await updateDocumentNonBlocking(userDocRef, userUpdateData);
+        await updateRtdbNonBlocking(userDocRef, userUpdateData);
         
-        // Create activity log
-        if (firestore) {
-            const activityCollection = collection(firestore, 'activities');
-            addDocumentNonBlocking(activityCollection, {
-                userId: user.uid,
-                userName: userData.name,
-                userAvatar: userData.avatarUrl || `https://i.pravatar.cc/150?u=${user.uid}`,
-                action: 'completed',
-                photoUrl: photoUrl,
-                challengeText: `${pushupCount} Flessioni`,
-                createdAt: Date.now(),
-            });
+        const activityCollection = ref(db, 'activities');
+        const newActivityRef = pushRtdbNonBlocking(activityCollection, {
+            userId: user.uid,
+            userName: userData.name,
+            userAvatar: userData.avatarUrl || `https://i.pravatar.cc/150?u=${user.uid}`,
+            action: 'completed',
+            photoUrl: photoUrl,
+            challengeText: `${pushupCount} Flessioni`,
+            createdAt: Date.now(),
+        });
+
+        // Add the ID to the activity
+        if (newActivityRef) {
+          updateRtdbNonBlocking(newActivityRef, { id: newActivityRef.key });
         }
         
         toast({
@@ -189,19 +190,16 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
     }
 };
 
-
   const handleSkip = () => {
-    if (!userDocRef || !firestore || !userData || !user) return;
+    if (!userDocRef || !db || !userData || !user) return;
     
-    // Update user stats
-    updateDocumentNonBlocking(userDocRef, {
-        lastResponseTimestamp: serverTimestamp(),
+    updateRtdbNonBlocking(userDocRef, {
+        lastResponseTimestamp: Date.now(),
         streak: 0,
     });
     
-    // Create activity log
-    const activityCollection = collection(firestore, 'activities');
-    addDocumentNonBlocking(activityCollection, {
+    const activityCollection = ref(db, 'activities');
+    const newActivityRef = pushRtdbNonBlocking(activityCollection, {
         userId: user.uid,
         userName: userData.name,
         userAvatar: userData.avatarUrl,
@@ -209,6 +207,10 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         challengeText: `${pushupCount} Flessioni`,
         createdAt: Date.now(),
     });
+
+    if (newActivityRef) {
+      updateRtdbNonBlocking(newActivityRef, { id: newActivityRef.key });
+    }
     
     toast({
       title: 'Risposta salvata',
@@ -292,7 +294,6 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
     );
   }
 
-
   return (
     <div className="h-[calc(100svh-10rem)] flex flex-col justify-center items-center text-center p-4">
       {!hasRespondedToday ? (
@@ -336,7 +337,6 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
     </div>
   );
 }
-
 
 function Countdown() {
   const [timeLeft, setTimeLeft] = useState('');

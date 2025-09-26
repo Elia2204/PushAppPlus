@@ -4,7 +4,7 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "UserProfile",
       "type": "object",
-      "description": "Represents a user profile in the PushApp application.",
+      "description": "Represents a user profile in the PushApp application, stored in Realtime Database.",
       "properties": {
         "id": {
           "type": "string",
@@ -33,9 +33,8 @@
           "description": "The user's current streak of consecutive completed challenges."
         },
         "lastResponseTimestamp": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Timestamp of the user's last response to a challenge."
+          "type": "number",
+          "description": "Timestamp (milliseconds) of the user's last response."
         }
       },
       "required": [
@@ -51,7 +50,7 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Activity",
       "type": "object",
-      "description": "Represents a single user action (completing a challenge with photo proof).",
+      "description": "Represents a single user action (completing a challenge with photo proof), stored in Realtime Database.",
       "properties": {
         "id": {
           "type": "string",
@@ -85,10 +84,9 @@
           "type": "string",
           "description": "The text of the challenge, e.g., '42 Push-ups'."
         },
-        "timestamp": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Timestamp of when the action occurred."
+        "createdAt": {
+          "type": "number",
+          "description": "Timestamp (milliseconds) of when the action occurred."
         }
       },
       "required": [
@@ -99,7 +97,7 @@
         "action",
         "photoUrl",
         "challengeText",
-        "timestamp"
+        "createdAt"
       ]
     }
   },
@@ -109,19 +107,8 @@
       "google.com"
     ]
   },
-  "firestore": {
-    "/users/{userId}": {
-      "schema": {
-        "$ref": "#/entities/UserProfile"
-      },
-      "description": "Stores public user profiles. The document ID is the Firebase Auth UID."
-    },
-    "/activities/{activityId}": {
-      "schema": {
-        "$ref": "#/entities/Activity"
-      },
-      "description": "Stores all user activities (challenge completions) for the global feed."
-    }
+  "database": {
+    "rules": "database.rules.json"
   },
   "storage": {
     "rules": "rules/storage.rules"

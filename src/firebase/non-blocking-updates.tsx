@@ -1,93 +1,26 @@
 'use client';
     
-import {
-  setDoc,
-  addDoc,
-  updateDoc,
-  deleteDoc,
-  CollectionReference,
-  DocumentReference,
-  SetOptions,
-} from 'firebase/firestore';
-import { errorEmitter } from '@/firebase/error-emitter';
-import {FirestorePermissionError} from '@/firebase/errors';
+import { set, update, push, ref, DatabaseReference } from 'firebase/database';
 
-/**
- * Initiates a setDoc operation for a document reference.
- * Does NOT await the write operation internally.
- */
-export function setDocumentNonBlocking(docRef: DocumentReference, data: any, options?: SetOptions) {
-  setDoc(docRef, data, options || {}).catch(error => {
-    console.error("Firestore Error (setDoc):", error, "at path:", docRef.path);
-    errorEmitter.emit(
-      'permission-error',
-      new FirestorePermissionError({
-        path: docRef.path,
-        operation: 'write', // or 'create'/'update' based on options
-        requestResourceData: data,
-      })
-    )
-  })
-  // Execution continues immediately
+export function setRtdbNonBlocking(dbRef: DatabaseReference, data: any) {
+  set(dbRef, data).catch(error => {
+    console.error("RealtimeDB Error (set):", error, "at path:", dbRef.toString());
+    // Potentially emit a global error here if needed
+  });
 }
 
-
-/**
- * Initiates an addDoc operation for a collection reference.
- * Does NOT await the write operation internally.
- * Returns the Promise for the new doc ref, but typically not awaited by caller.
- */
-export function addDocumentNonBlocking(colRef: CollectionReference, data: any) {
-  const promise = addDoc(colRef, data)
-    .catch(error => {
-       console.error("Firestore Error (addDoc):", error, "at path:", colRef.path);
-      errorEmitter.emit(
-        'permission-error',
-        new FirestorePermissionError({
-          path: colRef.path,
-          operation: 'create',
-          requestResourceData: data,
-        })
-      )
-    });
-  return promise;
+export function updateRtdbNonBlocking(dbRef: DatabaseReference, data: any) {
+  update(dbRef, data).catch(error => {
+    console.error("RealtimeDB Error (update):", error, "at path:", dbRef.toString());
+  });
 }
 
-
-/**
- * Initiates an updateDoc operation for a document reference.
- * Does NOT await the write operation internally.
- */
-export function updateDocumentNonBlocking(docRef: DocumentReference, data: any) {
-  updateDoc(docRef, data)
-    .catch(error => {
-      console.error("Firestore Error (updateDoc):", error, "at path:", docRef.path);
-      errorEmitter.emit(
-        'permission-error',
-        new FirestorePermissionError({
-          path: docRef.path,
-          operation: 'update',
-          requestResourceData: data,
-        })
-      )
-    });
-}
-
-
-/**
- * Initiates a deleteDoc operation for a document reference.
- * Does NOT await the write operation internally.
- */
-export function deleteDocumentNonBlocking(docRef: DocumentReference) {
-  deleteDoc(docRef)
-    .catch(error => {
-      console.error("Firestore Error (deleteDoc):", error, "at path:", docRef.path);
-      errorEmitter.emit(
-        'permission-error',
-        new FirestorePermissionError({
-          path: docRef.path,
-          operation: 'delete',
-        })
-      )
-    });
+export function pushRtdbNonBlocking(dbRef: DatabaseReference, data: any) {
+  try {
+    const newRef = push(dbRef, data);
+    return newRef;
+  } catch (error) {
+    console.error("RealtimeDB Error (push):", error, "at path:", dbRef.toString());
+    return null;
+  }
 }

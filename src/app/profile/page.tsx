@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/firebase/auth/use-user';
-import { useFirestore, useDoc, updateDocumentNonBlocking, useMemoFirebase, useCollection } from '@/firebase';
-import { doc, collection, query, where, orderBy, limit } from 'firebase/firestore';
+import { useDatabase, useRtdbValue, useRtdbList, updateRtdbNonBlocking, useMemoFirebase } from '@/firebase';
+import { ref, query, orderByChild, equalTo, limitToLast } from 'firebase/database';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -47,19 +47,23 @@ const AVATAR_COUNT = 15;
 const avatars = Array.from({ length: AVATAR_COUNT }, (_, i) => `https://i.pravatar.cc/150?u=person${i}`);
 
 function UserActivityFeed({ userId }: { userId: string }) {
-    const firestore = useFirestore();
+    const db = useDatabase();
 
     const activitiesQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
+        if (!db) return null;
+        // This is a bit tricky in RTDB. We query by userId and then manually sort and limit on the client.
         return query(
-            collection(firestore, 'activities'),
-            where('userId', '==', userId),
-            orderBy('createdAt', 'desc'),
-            limit(12)
+            ref(db, 'activities'),
+            orderByChild('userId'),
+            equalTo(userId)
         );
-    }, [firestore, userId]);
+    }, [db, userId]);
     
-    const { data: activities, isLoading } = useCollection<Activity>(activitiesQuery);
+    const { data: activities, isLoading } = useRtdbList<Activity>(activitiesQuery, {
+      orderBy: 'createdAt',
+      order: 'desc',
+      limit: 12
+    });
     
     if (isLoading) {
         return <p className="text-center text-muted-foreground mt-4">Caricamento attività...</p>;
@@ -89,16 +93,16 @@ function UserActivityFeed({ userId }: { userId: string }) {
 export default function ProfilePage() {
   const { user, loading: isUserLoading } = useUser();
   const router = useRouter();
-  const firestore = useFirestore();
+  const db = useDatabase();
   const { toast } = useToast();
   const [isAvatarDialogOpen, setAvatarDialogOpen] = useState(false);
 
   const userDocRef = useMemoFirebase(() => {
-    if (!firestore || !user?.uid) return null;
-    return doc(firestore, 'users', user.uid);
-  }, [firestore, user?.uid]);
+    if (!db || !user?.uid) return null;
+    return ref(db, `users/${user.uid}`);
+  }, [db, user?.uid]);
 
-  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userDocRef);
+  const { data: userProfile, isLoading: isProfileLoading } = useRtdbValue<UserProfile>(userDocRef);
 
   const form = useForm<z.infer<typeof profileSchema>>({
     resolver: zodResolver(profileSchema),
@@ -124,7 +128,7 @@ export default function ProfilePage() {
     
     if (data.name === userProfile.name) return;
 
-    updateDocumentNonBlocking(userDocRef, { name: data.name });
+    updateRtdbNonBlocking(userDocRef, { name: data.name });
     toast({
       title: 'Profilo aggiornato',
       description: 'Il tuo nome è stato modificato con successo.',
@@ -134,7 +138,7 @@ export default function ProfilePage() {
   
   const handleAvatarSelect = (avatarUrl: string) => {
     if (!userDocRef) return;
-    updateDocumentNonBlocking(userDocRef, { avatarUrl });
+    updateRtdbNonBlocking(userDocRef, { avatarUrl });
     toast({
       title: 'Avatar aggiornato',
       description: 'La tua immagine del profilo è stata cambiata.',
@@ -144,7 +148,7 @@ export default function ProfilePage() {
 
   const handleResetProgress = () => {
     if (!userDocRef) return;
-    updateDocumentNonBlocking(userDocRef, { score: 0, streak: 0 });
+    updateRtdbNonBlocking(userDocRef, { score: 0, streak: 0 });
     toast({
         variant: "destructive",
         title: 'Progresso Resettato',

@@ -1,16 +1,16 @@
 'use client';
 
-import { useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, limit, Timestamp } from 'firebase/firestore';
+import { useRtdbList, useMemoFirebase } from '@/firebase';
 import type { Activity } from '@/lib/types';
-import { useFirestore } from '@/firebase';
+import { useDatabase } from '@/firebase';
 import { Card, CardHeader, CardContent, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { formatDistanceToNow } from 'date-fns';
 import { it } from 'date-fns/locale';
 import Image from 'next/image';
-import { MessageCircle, ThumbsUp, Heart } from 'lucide-react';
+import { MessageCircle, Heart } from 'lucide-react';
 import Link from 'next/link';
+import { query, ref, orderByChild, limitToLast } from 'firebase/database';
 
 function ActivityCard({ activity }: { activity: Activity }) {
   const timeAgo = activity.createdAt
@@ -73,29 +73,30 @@ function ActivityCard({ activity }: { activity: Activity }) {
   );
 }
 
-
 export default function Feed() {
-  const firestore = useFirestore();
+  const db = useDatabase();
 
   const activitiesQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!db) return null;
+    // RTDB queries are limited. We'll get the last 20 activities by their creation timestamp.
     return query(
-      collection(firestore, 'activities'),
-      orderBy('createdAt', 'desc'),
-      limit(20) // Limit to the last 20 activities
+      ref(db, 'activities'),
+      orderByChild('createdAt'),
+      limitToLast(20) 
     );
-  }, [firestore]);
+  }, [db]);
 
-  const { data: activities, isLoading, error } = useCollection<Activity>(activitiesQuery);
+  const { data: activities, isLoading, error } = useRtdbList<Activity>(activitiesQuery, {
+    orderBy: 'createdAt',
+    order: 'desc'
+  });
 
   if (isLoading) {
     return <div className="text-center py-8 text-muted-foreground">Caricamento del feed...</div>;
   }
   
   if (error) {
-     // This error is already being thrown to the error boundary by useCollection.
-     // We can just return null here, or a fallback UI if we want to be extra safe.
-    return null;
+     return <div className="text-center py-8 text-destructive">Errore nel caricamento del feed.</div>;
   }
 
   if (!activities || activities.length === 0) {

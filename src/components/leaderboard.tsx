@@ -9,26 +9,29 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy, limit } from 'firebase/firestore';
+import { useRtdbList, useMemoFirebase, useDatabase } from '@/firebase';
+import { ref, query, orderByChild, limitToLast } from 'firebase/database';
 import type { UserProfile } from '@/lib/types';
-import { useFirestore } from '@/firebase';
 import { Crown, Flame } from 'lucide-react';
 import Link from 'next/link';
 
 export default function Leaderboard() {
-  const firestore = useFirestore();
+  const db = useDatabase();
 
   const usersQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!db) return null;
     return query(
-      collection(firestore, 'users'),
-      orderBy('score', 'desc'),
-      limit(25)
+      ref(db, 'users'),
+      orderByChild('score'),
+      limitToLast(25) // Get the top 25 users by score
     );
-  }, [firestore]);
+  }, [db]);
 
-  const { data: users, isLoading, error } = useCollection<UserProfile>(usersQuery);
+  // We get the list ordered by score ascending, so we reverse it on the client.
+  const { data: users, isLoading, error } = useRtdbList<UserProfile>(usersQuery, {
+    orderBy: 'score',
+    order: 'desc',
+  });
 
   const getRankColor = (rank: number) => {
     if (rank === 0) return 'text-amber-400';
@@ -42,8 +45,7 @@ export default function Leaderboard() {
   }
 
   if (error) {
-    // The hook will throw an error to be caught by the error boundary, so we can just return null.
-    return null;
+    return <div className="text-center py-8 text-destructive">Errore nel caricamento della classifica.</div>;
   }
 
   return (

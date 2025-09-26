@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { LogOut, User as UserIcon, ScrollText } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
+import Feed from '@/components/feed';
 
 export default function Home() {
   const { user, loading: isUserLoading } = useUser();
@@ -72,12 +73,16 @@ export default function Home() {
 
           <Tabs defaultValue="leaderboard" className="w-full mt-4">
             <div className="px-4">
-              <TabsList className="grid w-full grid-cols-1">
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="feed">Feed</TabsTrigger>
                 <TabsTrigger value="leaderboard">Classifica</TabsTrigger>
               </TabsList>
             </div>
             <TabsContent value="leaderboard" className="px-4">
               <Leaderboard />
+            </TabsContent>
+            <TabsContent value="feed" className="px-4">
+              <Feed />
             </TabsContent>
           </Tabs>
         </div>

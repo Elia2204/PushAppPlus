@@ -9,23 +9,26 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import Image from 'next/image';
-import { useFirestore, useDoc, useCollection, useMemoFirebase } from '@/firebase';
-import { doc, collection, query, where, orderBy } from 'firebase/firestore';
+import { useDatabase, useRtdbValue, useRtdbList, useMemoFirebase } from '@/firebase';
+import { ref, query, orderByChild, equalTo } from 'firebase/database';
 
 
 function UserActivityFeed({ userId }: { userId: string }) {
-    const firestore = useFirestore();
+    const db = useDatabase();
 
     const activitiesQuery = useMemoFirebase(() => {
-        if (!firestore) return null;
+        if (!db) return null;
         return query(
-            collection(firestore, 'activities'),
-            where('userId', '==', userId),
-            orderBy('createdAt', 'desc')
+            ref(db, 'activities'),
+            orderByChild('userId'),
+            equalTo(userId)
         );
-    }, [firestore, userId]);
+    }, [db, userId]);
     
-    const { data: activities, isLoading } = useCollection<Activity>(activitiesQuery);
+    const { data: activities, isLoading } = useRtdbList<Activity>(activitiesQuery, {
+      orderBy: 'createdAt',
+      order: 'desc'
+    });
     
     if (isLoading) {
         return <p className="text-center text-muted-foreground mt-4">Caricamento attività...</p>;
@@ -55,22 +58,21 @@ function UserActivityFeed({ userId }: { userId: string }) {
 export default function UserProfilePage({ params }: { params: { userId: string } }) {
   const { user: currentUser, loading: isUserLoading } = useUser();
   const router = useRouter();
-  const firestore = useFirestore();
+  const db = useDatabase();
   const { userId } = params;
 
   useEffect(() => {
-    // Redirect alla pagina del profilo principale se l'utente sta visualizzando il proprio profilo pubblico
     if (!isUserLoading && currentUser && currentUser.uid === userId) {
       router.replace('/profile');
     }
   }, [currentUser, userId, router, isUserLoading]);
 
   const userDocRef = useMemoFirebase(() => {
-    if (!firestore || !userId) return null;
-    return doc(firestore, 'users', userId);
-  }, [firestore, userId]);
+    if (!db || !userId) return null;
+    return ref(db, `users/${userId}`);
+  }, [db, userId]);
 
-  const { data: userProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userDocRef);
+  const { data: userProfile, isLoading: isProfileLoading } = useRtdbValue<UserProfile>(userDocRef);
   
   const isLoading = isUserLoading || isProfileLoading;
   
@@ -98,7 +100,6 @@ export default function UserProfilePage({ params }: { params: { userId: string }
     )
   }
 
-  // Non renderizzare la pagina se l'utente sta visualizzando il proprio profilo pubblico, attendi il redirect
   if (currentUser && currentUser.uid === userId) {
     return (
         <div className="flex items-center justify-center min-h-screen bg-background">

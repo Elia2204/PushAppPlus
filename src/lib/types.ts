@@ -1,5 +1,3 @@
-import { Timestamp } from "firebase/firestore";
-
 export type UserProfile = {
   id: string;
   name: string;
@@ -7,7 +5,7 @@ export type UserProfile = {
   avatarUrl: string;
   score: number;
   streak: number;
-  lastResponseTimestamp?: Timestamp;
+  lastResponseTimestamp?: number;
 };
 
 export type Activity = {
@@ -18,5 +16,5 @@ export type Activity = {
   action: 'completed' | 'skipped';
   photoUrl?: string; // Optional, only for 'completed'
   challengeText: string;
-  createdAt: number; // Changed from timestamp: Timestamp
+  createdAt: number;
 };
