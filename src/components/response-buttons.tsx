@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Camera, Check, RefreshCw, Send, X, Loader2, SwitchCamera } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useDoc, addDocumentNonBlocking, updateDocumentNonBlocking, useMemoFirebase } from '@/firebase';
-import { doc, serverTimestamp, increment, collection, Timestamp } from 'firebase/firestore';
+import { doc, collection, Timestamp } from 'firebase/firestore';
 import type { User as FirebaseUser } from 'firebase/auth';
 import type { UserProfile } from '@/lib/types';
 import { isToday, isYesterday } from 'date-fns';
@@ -139,19 +139,30 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         const photoUrl = await getDownloadURL(storageRef);
 
         const userUpdateData: any = {
-            lastResponseTimestamp: serverTimestamp(),
-            score: increment(1)
+            lastResponseTimestamp: new Date(),
+            score: (userData.score || 0) + 1,
         };
 
         const lastResponseDate = userData.lastResponseTimestamp?.toDate();
         if (lastResponseDate && isYesterday(lastResponseDate)) {
-            userUpdateData.streak = increment(1);
+            userUpdateData.streak = (userData.streak || 0) + 1;
         } else if (!lastResponseDate || !isToday(lastResponseDate)) {
             userUpdateData.streak = 1;
         }
         
         await updateDocumentNonBlocking(userDocRef, userUpdateData);
 
+        const activityRef = collection(firestore, 'activities');
+        addDocumentNonBlocking(activityRef, {
+            userId: user.uid,
+            userName: userData.name,
+            userAvatar: userData.avatarUrl,
+            action: 'completed',
+            photoUrl: photoUrl,
+            challengeText: `${pushupCount} Flessioni`,
+            timestamp: new Date(),
+        });
+        
         toast({
             title: 'Sfida completata!',
             description: 'La tua attività è stata registrata con successo.',
@@ -178,8 +189,19 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
     
     // Update user stats
     updateDocumentNonBlocking(userDocRef, {
-        lastResponseTimestamp: serverTimestamp(),
+        lastResponseTimestamp: new Date(),
         streak: 0,
+    });
+
+    // Create a new activity document for the skipped challenge
+    const activityRef = collection(firestore, 'activities');
+    addDocumentNonBlocking(activityRef, {
+        userId: user.uid,
+        userName: userData.name,
+        userAvatar: userData.avatarUrl,
+        action: 'skipped',
+        challengeText: `${pushupCount} Flessioni`,
+        timestamp: new Date(),
     });
     
     toast({
@@ -280,7 +302,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
            <div className="flex flex-col gap-4 w-full max-w-sm">
              <Button
                 variant="default"
-                className="h-14 text-lg font-bold"
+                className="bg-[#32CD32] hover:bg-[#28a428] text-white h-14 text-lg font-bold"
                 onClick={() => setCameraOpen(true)}
               >
                 <Camera className="mr-2 h-6 w-6" />
@@ -288,7 +310,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
               </Button>
               <Button
                 variant="secondary"
-                className="h-14 text-lg font-bold"
+                className="bg-[#DC143C] hover:bg-[#b01030] text-white h-14 text-lg font-bold"
                 onClick={handleSkip}
               >
                 <X className="mr-2 h-6 w-6" />
