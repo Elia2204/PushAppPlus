@@ -1,23 +1,18 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // User Profiles:
-    // READ: Anyone can read user profiles (for leaderboards, names, avatars).
-    // WRITE: A user can only create or update their own profile.
+    // Profili utente
     match /users/{userId} {
-      allow read: if true;
-      allow write: if request.auth != null && request.auth.uid == userId;
+      allow read: if true; // così la classifica è visibile a tutti
+      allow write: if request.auth.uid == userId;
     }
 
-    // Activities:
-    // READ: Any authenticated user can read the list of activities (for the feed).
-    // CREATE: A user can only create an activity for themselves.
-    // UPDATE/DELETE: Not allowed for now, to keep things simple.
+    // Attività (feed)
     match /activities/{activityId} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow get: if request.auth != null;
+      allow list: if request.auth != null; // necessario per query con orderBy / limit
+      allow create: if request.auth.uid == request.resource.data.userId;
       allow update, delete: if false;
     }
   }
