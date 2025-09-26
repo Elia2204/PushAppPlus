@@ -1,0 +1,39 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "users": {
+      ".read": "auth != null",
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid"
+      },
+      ".indexOn": ["score"]
+    },
+    "activities": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".indexOn": ["createdAt", "userId"],
+      "$activityId": {
+        "likes": {
+          "$uid": {
+            // Users can only like/unlike for themselves
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        },
+        "comments": {
+          // Logged-in users can write comments
+          ".write": "auth != null"
+        }
+      }
+    },
+    "friendships": {
+      // Users can only write to their own friend list.
+      // Any authenticated user can read a specific user's friend list.
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    }
+  }
+}

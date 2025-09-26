@@ -161,41 +161,20 @@ export default function ProfilePage() {
     if (!db || !user?.uid) return null;
     return ref(db, `users/${user.uid}`);
   }, [db, user?.uid]);
-
-  const allFriendshipsRef = useMemoFirebase(() => {
-      if(!db) return null;
-      return ref(db, 'friendships');
-  }, [db]);
+  
+  const myFriendshipsRef = useMemoFirebase(() => {
+      if(!db || !user?.uid) return null;
+      return ref(db, `friendships/${user.uid}`);
+  },[db, user]);
 
   const { data: userProfile, isLoading: isProfileLoading } = useRtdbValue<UserProfile>(userDocRef);
-  const { data: allFriendships, isLoading: friendshipsLoading } = useRtdbValue<{[key:string]: Friendship}>(allFriendshipsRef);
+  const { data: myFriendships, isLoading: friendshipsLoading } = useRtdbValue<Friendship>(myFriendshipsRef);
 
 
-  const { friendsCount, followingCount, followersCount } = useMemo(() => {
-    if (!allFriendships || !user) {
-        return { friendsCount: 0, followingCount: 0, followersCount: 0 };
-    }
-
-    const myFollowing = allFriendships[user.uid] ? Object.keys(allFriendships[user.uid]) : [];
-    let followers: string[] = [];
-
-    for (const userId in allFriendships) {
-        if (userId !== user.uid) {
-            if (allFriendships[userId] && allFriendships[userId][user.uid]) {
-                followers.push(userId);
-            }
-        }
-    }
-    
-    const friends = myFollowing.filter(followedId => followers.includes(followedId));
-
-    return { 
-      friendsCount: friends.length,
-      followingCount: myFollowing.length, 
-      followersCount: followers.length 
-    };
-
-  }, [allFriendships, user]);
+  const followingCount = useMemo(() => {
+    if (!myFriendships) return 0;
+    return Object.keys(myFriendships).filter(key => key !== 'id').length;
+  }, [myFriendships]);
 
 
   const form = useForm<z.infer<typeof profileSchema>>({
@@ -303,17 +282,17 @@ export default function ProfilePage() {
 
             <h2 className="text-center text-3xl font-bold">{userProfile?.name}</h2>
             <div className="flex items-center gap-6 text-muted-foreground mt-4">
+                <div className="flex flex-col items-center gap-1">
+                    <span className="font-bold text-lg text-foreground">{userProfile?.score || 0}</span>
+                    <span className="text-xs">Punti</span>
+                </div>
                  <div className="flex flex-col items-center gap-1">
-                    <span className="font-bold text-lg text-foreground">{friendsCount}</span>
-                    <span className="text-xs">Amici</span>
-                </div>
-                <div className="flex flex-col items-center gap-1">
-                    <span className="font-bold text-lg text-foreground">{followersCount}</span>
-                    <span className="text-xs">Follower</span>
-                </div>
-                <div className="flex flex-col items-center gap-1">
                     <span className="font-bold text-lg text-foreground">{followingCount}</span>
                     <span className="text-xs">Seguiti</span>
+                </div>
+                <div className="flex flex-col items-center gap-1">
+                    <span className="font-bold text-lg text-foreground">{userProfile?.streak || 0}</span>
+                    <span className="text-xs">Streak</span>
                 </div>
             </div>
         </div>
