@@ -5,7 +5,7 @@ import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
-import { getDatabase, runTransaction } from 'firebase/database';
+import { getDatabase, runTransaction, update } from 'firebase/database';
 
 export function initializeFirebase() {
   if (!getApps().length) {
@@ -44,4 +44,4 @@ export * from './non-blocking-login';
 export * from './errors';
 export * from './error-emitter';
 export * from './auth/use-user';
-export { runTransaction };
+export { runTransaction, update };
