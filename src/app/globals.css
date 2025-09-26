@@ -8,65 +8,67 @@ body {
 
 @layer base {
   :root {
-    /* PushApp Theme */
-    --background: 195 53% 95%; /* Light Blue - #E0F2F7 */
-    --foreground: 210 17% 20%; /* Dark Blue-Gray text for contrast */
+    /* PushApp Theme - New Palette */
+    --background: 210 40% 98%; /* Very Light Blue */
+    --foreground: 210 20% 15%; /* Dark Blue-Gray text */
 
     --card: 0 0% 100%; /* White cards */
-    --card-foreground: 210 17% 20%;
+    --card-foreground: 210 20% 15%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 210 17% 20%;
+    --popover-foreground: 210 20% 15%;
 
-    --primary: 120 61% 50%; /* Energetic Green - #32CD32 */
+    --primary: 217 91% 60%; /* Strong Blue - #3B82F6 */
     --primary-foreground: 0 0% 100%; /* White text */
     
-    --secondary: 348 83% 47%; /* Strong Red - #DC143C */
+    --secondary: 210 10% 65%; /* Medium Gray */
     --secondary-foreground: 0 0% 100%;
 
-    --muted: 195 53% 90%; /* Lighter Blue */
-    --muted-foreground: 210 17% 45%;
+    --muted: 210 40% 94%; /* Lighter Blue */
+    --muted-foreground: 210 15% 45%;
 
-    --accent: 45 100% 70%; /* Bright Yellow - #FFDA63 */
-    --accent-foreground: 240 10% 10%;
+    --accent: 210 40% 90%; /* Light Gray-Blue for hover */
+    --accent-foreground: 217 91% 60%;
 
-    --destructive: 348 83% 47%; /* Use Secondary Red for destructive */
+    --destructive: 0 72% 51%; /* Calmer Red */
     --destructive-foreground: 0 0% 100%;
 
-    --border: 195 20% 88%;
-    --input: 195 20% 88%;
-    --ring: 120 61% 50%; /* Green for focus rings */
+    --border: 210 20% 88%;
+    --input: 210 20% 88%;
+    --ring: 217 91% 60%; /* Blue for focus rings */
 
     --radius: 0.5rem;
   }
 
   .dark {
-    /* BeReal-inspired dark theme */
+    /* New dark theme */
     --background: 222 84% 5%; /* Near black */
-    --foreground: 0 0% 98%; /* White */
-    --card: 222 84% 9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 222 84% 5%;
-    --popover-foreground: 0 0% 98%;
+    --foreground: 210 40% 98%; /* Light text */
     
-    --primary: 120 61% 50%; /* Energetic Green - #32CD32 */
-    --primary-foreground: 0 0% 100%; /* White text */
+    --card: 222 84% 9%;
+    --card-foreground: 210 40% 98%;
 
-    --secondary: 348 83% 47%; /* Strong Red - #DC143C */
-    --secondary-foreground: 0 0% 100%;
+    --popover: 222 84% 5%;
+    --popover-foreground: 210 40% 98%;
+    
+    --primary: 217 91% 60%; /* Strong Blue */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 222 84% 15%; /* Darker Gray */
+    --secondary-foreground: 210 40% 98%;
 
     --muted: 222 84% 12%;
-    --muted-foreground: 0 0% 64%;
+    --muted-foreground: 210 40% 60%;
 
-    --accent: 45 100% 70%; /* Bright Yellow - #FFDA63 */
-    --accent-foreground: 240 10% 10%;
+    --accent: 222 84% 12%; /* Dark gray for hover */
+    --accent-foreground: 210 40% 98%;
 
-    --destructive: 348 83% 47%;
-    --destructive-foreground: 0 0% 98%;
+    --destructive: 0 63% 31%; /* Darker Red */
+    --destructive-foreground: 210 40% 98%;
 
     --border: 222 84% 15%;
     --input: 222 84% 15%;
-    --ring: 120 61% 50%;
+    --ring: 217 91% 60%;
   }
 }
 
