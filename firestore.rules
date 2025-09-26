@@ -4,24 +4,25 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Regola per la collezione `users`
-    // Permette di:
-    // - leggere qualsiasi profilo utente (per leaderboard e pagine profilo)
-    // - creare il proprio profilo (in fase di registrazione)
-    // - aggiornare SOLO il proprio profilo
+    // Regole per i profili utente
     match /users/{userId} {
-      allow read;
-      allow create: if request.auth != null && request.auth.uid == userId;
-      allow update: if request.auth != null && request.auth.uid == userId;
+      // Chiunque può leggere i profili utente (necessario per la classifica e le pagine profilo pubbliche)
+      allow read: if true;
+
+      // Un utente può creare e aggiornare solo il proprio profilo
+      allow write: if request.auth != null && request.auth.uid == userId;
     }
 
-    // Regola per la collezione `activities`
-    // Permette di:
-    // - leggere l'intero feed di attività (per la pagina principale)
-    // - creare una nuova attività a proprio nome
+    // Regole per le attività (feed)
     match /activities/{activityId} {
-      allow read;
+      // Qualsiasi utente autenticato può leggere il feed delle attività
+      allow read: if request.auth != null;
+      
+      // Un utente può creare un'attività solo per se stesso
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+
+      // Nessuno può modificare o cancellare le attività una volta create
+      allow update, delete: if false;
     }
   }
 }
