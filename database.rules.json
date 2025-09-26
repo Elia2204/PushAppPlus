@@ -31,9 +31,9 @@
       ".indexOn": ["createdAt", "userId"]
     },
     "friendships": {
-      // Users can only read/write their own list of friends
+      // Users can only write to their own friend list, but anyone can read.
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
+        ".read": "auth != null",
         ".write": "auth != null && auth.uid === $uid"
       }
     }
