@@ -161,8 +161,9 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         });
 
         // Add the ID to the activity
-        if (newActivityRef) {
-          updateRtdbNonBlocking(newActivityRef, { id: newActivityRef.key });
+        if (newActivityRef && newActivityRef.key) {
+          const activityIdRef = ref(db, `activities/${newActivityRef.key}`);
+          updateRtdbNonBlocking(activityIdRef, { id: newActivityRef.key });
         }
         
         toast({
@@ -347,5 +348,3 @@ function Countdown() {
     </Card>
   )
 }
-
-    
