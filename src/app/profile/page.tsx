@@ -281,10 +281,10 @@ export default function ProfilePage() {
                 </DialogDescription>
                 </DialogHeader>
                 <div className="grid grid-cols-4 gap-4 py-4">
-                {avatars.map((avatar, index) => (
-                    <Avatar key={index} className="h-16 w-16 cursor-pointer hover:ring-2 ring-primary" onClick={() => handleAvatarSelect(avatar)}>
+                {avatars.map((avatar) => (
+                    <Avatar key={avatar} className="h-16 w-16 cursor-pointer hover:ring-2 ring-primary" onClick={() => handleAvatarSelect(avatar)}>
                     <AvatarImage src={avatar} />
-                    <AvatarFallback>{`A${index}`}</AvatarFallback>
+                    <AvatarFallback>{`A`}</AvatarFallback>
                     </Avatar>
                 ))}
                 </div>

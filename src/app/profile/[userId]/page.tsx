@@ -56,11 +56,10 @@ function UserActivityFeed({ userId }: { userId: string }) {
     );
 }
 
-export default function UserProfilePage({ params }: { params: { userId: string } }) {
+export default function UserProfilePage({ params: { userId } }: { params: { userId: string } }) {
   const { user: currentUser, loading: isUserLoading } = useUser();
   const router = useRouter();
   const db = useDatabase();
-  const { userId } = params;
 
   useEffect(() => {
     // If the current user is viewing their own profile via a public link, redirect them to /profile
