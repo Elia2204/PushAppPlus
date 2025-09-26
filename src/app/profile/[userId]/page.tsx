@@ -18,6 +18,7 @@ function UserActivityFeed({ userId }: { userId: string }) {
 
     const activitiesQuery = useMemoFirebase(() => {
         if (!db) return null;
+        // Correct query for RTDB: order by the child key 'userId' and filter for the specific userId.
         return query(
             ref(db, 'activities'),
             orderByChild('userId'),
@@ -35,6 +36,7 @@ function UserActivityFeed({ userId }: { userId: string }) {
       return <p className="text-center text-muted-foreground mt-4">Nessuna attività da mostrare.</p>;
     }
 
+    // Reverse the array to show the latest activities first
     const sortedActivities = [...activities].reverse();
 
     return (
@@ -61,6 +63,7 @@ export default function UserProfilePage({ params }: { params: { userId: string }
   const { userId } = params;
 
   useEffect(() => {
+    // If the current user is viewing their own profile via a public link, redirect them to /profile
     if (!isUserLoading && currentUser && currentUser.uid === userId) {
       router.replace('/profile');
     }
@@ -82,6 +85,16 @@ export default function UserProfilePage({ params }: { params: { userId: string }
       </div>
     );
   }
+  
+  // This case handles a logged-in user viewing their own public profile page before the redirect kicks in.
+  // We show a redirecting message to avoid flashing the public profile content.
+  if (currentUser && currentUser.uid === userId) {
+    return (
+        <div className="flex items-center justify-center min-h-screen bg-background">
+            <p className="text-foreground">Reindirizzamento...</p>
+        </div>
+    );
+  }
 
   if (!userProfile) {
     return (
@@ -97,14 +110,6 @@ export default function UserProfilePage({ params }: { params: { userId: string }
             </div>
         </div>
     )
-  }
-
-  if (currentUser && currentUser.uid === userId) {
-    return (
-        <div className="flex items-center justify-center min-h-screen bg-background">
-            <p className="text-foreground">Reindirizzamento...</p>
-        </div>
-    );
   }
 
   return (
@@ -144,5 +149,3 @@ export default function UserProfilePage({ params }: { params: { userId: string }
     </div>
   );
 }
-
-    

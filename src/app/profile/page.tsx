@@ -51,6 +51,7 @@ function UserActivityFeed({ userId }: { userId: string }) {
 
     const activitiesQuery = useMemoFirebase(() => {
         if (!db) return null;
+        // Correct query for RTDB: order by the child key 'userId' and filter for the specific userId.
         return query(
             ref(db, 'activities'),
             orderByChild('userId'),
@@ -68,6 +69,7 @@ function UserActivityFeed({ userId }: { userId: string }) {
       return <p className="text-center text-muted-foreground mt-4">Nessuna attività recente. Completa una sfida!</p>;
     }
 
+    // Reverse the array to show the latest activities first
     const sortedActivities = [...activities].reverse();
 
     return (
@@ -298,5 +300,3 @@ export default function ProfilePage() {
     </div>
   );
 }
-
-    
