@@ -4,8 +4,8 @@ import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Camera, Check, RefreshCw, Send, X, Loader2, SwitchCamera } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { useDatabase, runTransaction, useMemoFirebase } from '@/firebase';
-import { ref, serverTimestamp, push, update } from 'firebase/database';
+import { useDatabase, runTransaction, useMemoFirebase, update } from '@/firebase';
+import { ref, serverTimestamp, push } from 'firebase/database';
 import type { User as FirebaseUser } from 'firebase/auth';
 import type { UserProfile } from '@/lib/types';
 import { isToday, isYesterday } from 'date-fns';
@@ -48,16 +48,15 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         streamRef.current.getTracks().forEach(track => track.stop());
         streamRef.current = null;
     }
-     if (countdownIntervalRef.current) {
-        clearInterval(countdownIntervalRef.current);
-        countdownIntervalRef.current = null;
-    }
   }
 
   useEffect(() => {
     // Stop any existing camera tracks when the component unmounts or camera is closed
     return () => {
       cleanupCamera();
+      if (countdownIntervalRef.current) {
+        clearInterval(countdownIntervalRef.current);
+      }
     };
   }, []);
   
@@ -69,7 +68,6 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         return;
       }
       
-      // Stop existing tracks before starting new ones
       if (streamRef.current) {
           streamRef.current.getTracks().forEach(track => track.stop());
       }
@@ -111,6 +109,27 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
 
   }, [cameraOpen, facingMode, toast]);
   
+  const takeReactionPhoto = () => {
+    if (videoRef.current && canvasRef.current) {
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const context = canvas.getContext('2d');
+      if (context) {
+        if (facingMode === 'user') {
+          context.translate(video.videoWidth, 0);
+          context.scale(-1, 1);
+        }
+        context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
+        const dataUrl = canvas.toDataURL('image/jpeg');
+        setReactionPhoto(dataUrl);
+        setPhotoStep('done');
+        setCameraOpen(false); 
+      }
+    }
+  }
+
   const startReactionCountdown = () => {
     if (countdownIntervalRef.current) {
       clearInterval(countdownIntervalRef.current);
@@ -121,7 +140,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         if (prev <= 1) {
           clearInterval(countdownIntervalRef.current!);
           countdownIntervalRef.current = null;
-          takePhoto(); // Automatically take the photo when countdown finishes
+          takeReactionPhoto();
           return 0;
         }
         return prev - 1;
@@ -137,7 +156,6 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
       canvas.height = video.videoHeight;
       const context = canvas.getContext('2d');
       if (context) {
-        // Flip the image horizontally if it's the user-facing camera
         if (facingMode === 'user') {
           context.translate(video.videoWidth, 0);
           context.scale(-1, 1);
@@ -148,12 +166,8 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         if (photoStep === 'main') {
           setMainPhoto(dataUrl);
           setPhotoStep('reaction');
-          setFacingMode('user'); // Switch to front camera
+          setFacingMode('user');
           startReactionCountdown();
-        } else if (photoStep === 'reaction') {
-          setReactionPhoto(dataUrl);
-          setPhotoStep('done');
-          setCameraOpen(false); // Close camera view
         }
       }
     }
@@ -187,22 +201,21 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
 
         await runTransaction(userDocRef, (currentData: UserProfile | null) => {
             if (currentData === null) {
-                return currentData; // User profile doesn't exist, abort transaction
+                return currentData; 
             }
 
             const lastResponseDate = currentData.lastResponseTimestamp ? new Date(currentData.lastResponseTimestamp) : null;
             let newStreak = currentData.streak || 0;
 
             if (lastResponseDate && isYesterday(lastResponseDate)) {
-                newStreak = newStreak + 1; // Increment streak
+                newStreak = newStreak + 1;
             } else if (!lastResponseDate || !isToday(lastResponseDate)) {
-                newStreak = 1; // Reset streak
+                newStreak = 1; 
             }
-            // If it's today, streak doesn't change
 
             return {
                 ...currentData,
-                lastResponseTimestamp: Date.now(),
+                lastResponseTimestamp: serverTimestamp(),
                 score: (currentData.score || 0) + 1,
                 streak: newStreak,
             };
@@ -254,7 +267,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
       if (currentData === null) return currentData;
       return {
         ...currentData,
-        lastResponseTimestamp: Date.now(),
+        lastResponseTimestamp: serverTimestamp(),
         streak: 0,
       }
     });
@@ -420,5 +433,3 @@ function Countdown() {
     </Card>
   )
 }
-
-    

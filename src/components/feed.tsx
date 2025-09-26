@@ -47,8 +47,8 @@ function ActivityCard({ activity }: { activity: Activity }) {
       <CardHeader className="flex flex-row items-center gap-3 p-4">
         <Link href={`/profile/${activity.userId}`} passHref>
           <Avatar className="h-10 w-10 border">
-            <AvatarImage src={userAvatar} alt={userName} />
-            <AvatarFallback>{userName.charAt(0).toUpperCase()}</AvatarFallback>
+            <AvatarImage src={userAvatar || undefined} alt={userName} />
+            <AvatarFallback>{userName.charAt(0).toUpperCase() || 'U'}</AvatarFallback>
           </Avatar>
         </Link>
         <div className="flex flex-col">
