@@ -27,11 +27,7 @@ export default function Leaderboard() {
     );
   }, [db]);
 
-  // We get the list ordered by score ascending, so we reverse it on the client.
-  const { data: users, isLoading, error } = useRtdbList<UserProfile>(usersQuery, {
-    orderBy: 'score',
-    order: 'desc',
-  });
+  const { data: users, isLoading, error } = useRtdbList<UserProfile>(usersQuery);
 
   const getRankColor = (rank: number) => {
     if (rank === 0) return 'text-amber-400';
@@ -48,6 +44,9 @@ export default function Leaderboard() {
     return <div className="text-center py-8 text-destructive">Errore nel caricamento della classifica.</div>;
   }
 
+  // RTDB with limitToLast returns them in ascending order of score. We need to reverse for the leaderboard.
+  const sortedUsers = users ? [...users].reverse() : [];
+
   return (
     <>
       <Table>
@@ -60,7 +59,7 @@ export default function Leaderboard() {
           </TableRow>
         </TableHeader>
         <TableBody>
-           {users && users.map((user, index) => (
+           {sortedUsers && sortedUsers.map((user, index) => (
              <TableRow key={user.id}>
                 <TableCell className={`text-center font-bold text-lg ${getRankColor(index)}`}>
                   {index === 0 ? <Crown className="inline-block h-5 w-5" /> : index + 1}
@@ -87,7 +86,7 @@ export default function Leaderboard() {
            ))}
         </TableBody>
       </Table>
-       {!users || users.length === 0 && !isLoading && (
+       {!sortedUsers || sortedUsers.length === 0 && !isLoading && (
         <div className="text-center py-8">
             <h3 className="text-xl font-semibold">Classifica vuota</h3>
             <p className="text-muted-foreground mt-2 max-w-sm mx-auto">
@@ -98,3 +97,5 @@ export default function Leaderboard() {
     </>
   );
 }
+
+    

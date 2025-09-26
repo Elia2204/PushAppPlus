@@ -25,10 +25,7 @@ function UserActivityFeed({ userId }: { userId: string }) {
         );
     }, [db, userId]);
     
-    const { data: activities, isLoading } = useRtdbList<Activity>(activitiesQuery, {
-      orderBy: 'createdAt',
-      order: 'desc'
-    });
+    const { data: activities, isLoading } = useRtdbList<Activity>(activitiesQuery);
     
     if (isLoading) {
         return <p className="text-center text-muted-foreground mt-4">Caricamento attività...</p>;
@@ -38,9 +35,11 @@ function UserActivityFeed({ userId }: { userId: string }) {
       return <p className="text-center text-muted-foreground mt-4">Nessuna attività da mostrare.</p>;
     }
 
+    const sortedActivities = [...activities].reverse();
+
     return (
         <div className="grid grid-cols-3 gap-1">
-            {activities.filter(a => a.photoUrl).map(activity => (
+            {sortedActivities.filter(a => a.photoUrl).map(activity => (
                 <div key={activity.id} className="relative aspect-square">
                     <Image 
                         src={activity.photoUrl!} 
@@ -145,3 +144,5 @@ export default function UserProfilePage({ params }: { params: { userId: string }
     </div>
   );
 }
+
+    

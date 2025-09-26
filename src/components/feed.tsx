@@ -1,8 +1,7 @@
 'use client';
 
-import { useRtdbList, useMemoFirebase } from '@/firebase';
+import { useRtdbList, useMemoFirebase, useDatabase } from '@/firebase';
 import type { Activity } from '@/lib/types';
-import { useDatabase } from '@/firebase';
 import { Card, CardHeader, CardContent, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { formatDistanceToNow } from 'date-fns';
@@ -11,6 +10,29 @@ import Image from 'next/image';
 import { MessageCircle, Heart } from 'lucide-react';
 import Link from 'next/link';
 import { query, ref, orderByChild, limitToLast } from 'firebase/database';
+import { Skeleton } from './ui/skeleton';
+
+function ActivityCardSkeleton() {
+  return (
+    <Card className="w-full mb-4 shadow-md">
+      <CardHeader className="flex flex-row items-center gap-3 p-4">
+        <Skeleton className="h-10 w-10 rounded-full" />
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-3 w-16" />
+        </div>
+      </CardHeader>
+      <CardContent className="p-0">
+        <Skeleton className="w-full aspect-square" />
+      </CardContent>
+      <CardFooter className="flex flex-col items-start p-4 gap-2">
+        <Skeleton className="h-4 w-4/5" />
+        <Skeleton className="h-4 w-3/5" />
+      </CardFooter>
+    </Card>
+  );
+}
+
 
 function ActivityCard({ activity }: { activity: Activity }) {
   const timeAgo = activity.createdAt
@@ -18,7 +40,7 @@ function ActivityCard({ activity }: { activity: Activity }) {
     : 'Poco fa';
 
   return (
-    <Card className="w-full mb-4 shadow-md">
+    <Card className="w-full mb-4 shadow-md animate-scale-in">
       <CardHeader className="flex flex-row items-center gap-3 p-4">
         <Link href={`/profile/${activity.userId}`} passHref>
           <Avatar className="h-10 w-10 border">
@@ -78,7 +100,6 @@ export default function Feed() {
 
   const activitiesQuery = useMemoFirebase(() => {
     if (!db) return null;
-    // RTDB queries are limited. We'll get the last 20 activities by their creation timestamp.
     return query(
       ref(db, 'activities'),
       orderByChild('createdAt'),
@@ -86,13 +107,16 @@ export default function Feed() {
     );
   }, [db]);
 
-  const { data: activities, isLoading, error } = useRtdbList<Activity>(activitiesQuery, {
-    orderBy: 'createdAt',
-    order: 'desc'
-  });
+  const { data: activities, isLoading, error } = useRtdbList<Activity>(activitiesQuery);
 
   if (isLoading) {
-    return <div className="text-center py-8 text-muted-foreground">Caricamento del feed...</div>;
+    return (
+      <div className="max-w-xl mx-auto py-2">
+        <ActivityCardSkeleton />
+        <ActivityCardSkeleton />
+        <ActivityCardSkeleton />
+      </div>
+    );
   }
   
   if (error) {
@@ -110,11 +134,16 @@ export default function Feed() {
     );
   }
 
+  // Since limitToLast with orderByChild gets them in ascending order, we reverse on the client.
+  const sortedActivities = [...activities].reverse();
+
   return (
     <div className="max-w-xl mx-auto py-2">
-      {activities.map(activity => (
+      {sortedActivities.map(activity => (
         <ActivityCard key={activity.id} activity={activity} />
       ))}
     </div>
   );
 }
+
+    

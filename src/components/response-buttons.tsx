@@ -14,10 +14,6 @@ import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
-type ResponseViewProps = {
-  user: FirebaseUser;
-};
-
 export default function ResponseButtons({ user, userData, pushupCount, hasRespondedToday }: { user: FirebaseUser, userData: UserProfile | null, pushupCount: number, hasRespondedToday: boolean}) {
   const [cameraOpen, setCameraOpen] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null);
@@ -137,7 +133,6 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         const photoUrl = await getDownloadURL(fileRef);
 
         const lastResponseDate = userData.lastResponseTimestamp ? new Date(userData.lastResponseTimestamp) : null;
-
         let newStreak = userData.streak || 0;
 
         if (lastResponseDate && isYesterday(lastResponseDate)) {
@@ -198,26 +193,24 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         streak: 0,
     });
     
-    const activityCollection = ref(db, 'activities');
-    const newActivityRef = pushRtdbNonBlocking(activityCollection, {
-        userId: user.uid,
-        userName: userData.name,
-        userAvatar: userData.avatarUrl,
-        action: 'skipped',
-        challengeText: `${pushupCount} Flessioni`,
-        createdAt: Date.now(),
-    });
-
-    if (newActivityRef) {
-      updateRtdbNonBlocking(newActivityRef, { id: newActivityRef.key });
-    }
-    
     toast({
       title: 'Risposta salvata',
-      description: 'Peccato! Ci vediamo alla prossima sfida.',
+      description: 'Peccato! La tua streak è stata resettata. Ci vediamo alla prossima sfida.',
       duration: 3000,
     });
   };
+
+  if (hasRespondedToday) {
+     return (
+        <div className="h-[calc(100svh-10rem)] flex flex-col justify-center items-center text-center p-4 animate-scale-in">
+          <h3 className="text-2xl font-bold text-foreground">Ben fatto!</h3>
+          <p className="text-muted-foreground mt-2 mb-4">
+            Torna domani per la prossima sfida.
+          </p>
+          <Countdown />
+        </div>
+      );
+  }
 
   if (cameraOpen) {
     return (
@@ -296,44 +289,32 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
 
   return (
     <div className="h-[calc(100svh-10rem)] flex flex-col justify-center items-center text-center p-4">
-      {!hasRespondedToday ? (
-        <>
-          <div className="mb-8">
-            <p className="text-lg md:text-xl text-muted-foreground">Oggi devi fare:</p>
-            <p className="text-8xl md:text-9xl font-bold text-foreground animate-scale-in">
-              {pushupCount}
-            </p>
-            <p className="text-xl md:text-2xl font-semibold uppercase text-muted-foreground">Flessioni</p>
-          </div>
-           <p className="mb-6 font-semibold text-lg">Completa la sfida scattando una foto!</p>
-           <div className="flex flex-col gap-4 w-full max-w-sm">
-             <Button
-                variant="default"
-                className="bg-[#32CD32] hover:bg-[#28a428] text-white h-14 text-lg font-bold"
-                onClick={() => setCameraOpen(true)}
-              >
-                <Camera className="mr-2 h-6 w-6" />
-                HO FATTO
-              </Button>
-              <Button
-                variant="secondary"
-                className="bg-[#DC143C] hover:bg-[#b01030] text-white h-14 text-lg font-bold"
-                onClick={handleSkip}
-              >
-                <X className="mr-2 h-6 w-6" />
-                NON HO FATTO
-            </Button>
-           </div>
-        </>
-      ) : (
-        <div className="animate-scale-in">
-          <h3 className="text-2xl font-bold text-foreground">Ben fatto!</h3>
-          <p className="text-muted-foreground mt-2 mb-4">
-            Torna domani per la prossima sfida.
-          </p>
-          <Countdown />
-        </div>
-      )}
+      <div className="mb-8">
+        <p className="text-lg md:text-xl text-muted-foreground">Oggi devi fare:</p>
+        <p className="text-8xl md:text-9xl font-bold text-foreground animate-scale-in">
+          {pushupCount}
+        </p>
+        <p className="text-xl md:text-2xl font-semibold uppercase text-muted-foreground">Flessioni</p>
+      </div>
+       <p className="mb-6 font-semibold text-lg">Completa la sfida scattando una foto!</p>
+       <div className="flex flex-col gap-4 w-full max-w-sm">
+         <Button
+            variant="default"
+            className="bg-green-500 hover:bg-green-600 text-white h-14 text-lg font-bold"
+            onClick={() => setCameraOpen(true)}
+          >
+            <Check className="mr-2 h-6 w-6" />
+            HO FATTO
+          </Button>
+          <Button
+            variant="destructive"
+            className="h-14 text-lg font-bold"
+            onClick={handleSkip}
+          >
+            <X className="mr-2 h-6 w-6" />
+            NON HO FATTO
+        </Button>
+       </div>
     </div>
   );
 }
@@ -359,10 +340,12 @@ function Countdown() {
   }, []);
 
   return (
-    <Card className="py-2 px-4 inline-block bg-accent">
-      <p className="text-xl font-mono font-semibold text-center tabular-nums text-accent-foreground">
+    <Card className="py-2 px-4 inline-block bg-muted">
+      <p className="text-xl font-mono font-semibold text-center tabular-nums text-foreground">
         {timeLeft}
       </p>
     </Card>
   )
 }
+
+    

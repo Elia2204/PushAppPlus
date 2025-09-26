@@ -51,7 +51,6 @@ function UserActivityFeed({ userId }: { userId: string }) {
 
     const activitiesQuery = useMemoFirebase(() => {
         if (!db) return null;
-        // This is a bit tricky in RTDB. We query by userId and then manually sort and limit on the client.
         return query(
             ref(db, 'activities'),
             orderByChild('userId'),
@@ -59,12 +58,8 @@ function UserActivityFeed({ userId }: { userId: string }) {
         );
     }, [db, userId]);
     
-    const { data: activities, isLoading } = useRtdbList<Activity>(activitiesQuery, {
-      orderBy: 'createdAt',
-      order: 'desc',
-      limit: 12
-    });
-    
+    const { data: activities, isLoading } = useRtdbList<Activity>(activitiesQuery);
+
     if (isLoading) {
         return <p className="text-center text-muted-foreground mt-4">Caricamento attività...</p>;
     }
@@ -73,9 +68,11 @@ function UserActivityFeed({ userId }: { userId: string }) {
       return <p className="text-center text-muted-foreground mt-4">Nessuna attività recente. Completa una sfida!</p>;
     }
 
+    const sortedActivities = [...activities].reverse();
+
     return (
         <div className="grid grid-cols-3 gap-1">
-            {activities.filter(a => a.photoUrl).map(activity => (
+            {sortedActivities.filter(a => a.photoUrl).map(activity => (
                 <div key={activity.id} className="relative aspect-square">
                     <Image 
                         src={activity.photoUrl!} 
@@ -301,3 +298,5 @@ export default function ProfilePage() {
     </div>
   );
 }
+
+    

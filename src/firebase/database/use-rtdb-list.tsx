@@ -8,15 +8,8 @@ import {
   DataSnapshot,
   DatabaseError,
 } from 'firebase/database';
-import { errorEmitter } from '@/firebase/error-emitter';
 
 export type WithId<T> = T & { id: string };
-
-export interface UseRtdbListOptions {
-  orderBy?: string;
-  order?: 'asc' | 'desc';
-  limit?: number;
-}
 
 export interface UseRtdbListResult<T> {
   data: WithId<T>[] | null;
@@ -26,13 +19,12 @@ export interface UseRtdbListResult<T> {
 
 export function useRtdbList<T = any>(
   memoizedQuery: Query | null | undefined,
-  options?: UseRtdbListOptions
 ): UseRtdbListResult<T> {
   type ResultItemType = WithId<T>;
   type StateDataType = ResultItemType[] | null;
 
   const [data, setData] = useState<StateDataType>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<DatabaseError | Error | null>(null);
 
   useEffect(() => {
@@ -53,21 +45,6 @@ export function useRtdbList<T = any>(
           ...(val[key] as T),
           id: key,
         }));
-        
-        // Client-side sorting and limiting
-        if (options?.orderBy) {
-          results.sort((a, b) => {
-            const aVal = (a as any)[options.orderBy!];
-            const bVal = (b as any)[options.orderBy!];
-            if (aVal < bVal) return options.order === 'desc' ? 1 : -1;
-            if (aVal > bVal) return options.order === 'desc' ? -1 : 1;
-            return 0;
-          });
-        }
-        if(options?.limit) {
-          results = results.slice(0, options.limit);
-        }
-
         setData(results);
       } else {
         setData([]);
@@ -81,7 +58,6 @@ export function useRtdbList<T = any>(
       setError(error);
       setData(null);
       setIsLoading(false);
-      // You might want to emit a global error here if you have a system for it
     };
 
     onValue(memoizedQuery, handleValue, handleError);
@@ -91,7 +67,10 @@ export function useRtdbList<T = any>(
         off(memoizedQuery, 'value', handleValue);
       }
     };
-  }, [memoizedQuery, options?.orderBy, options?.order, options?.limit]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [memoizedQuery]);
 
   return { data, isLoading, error };
 }
+
+    
