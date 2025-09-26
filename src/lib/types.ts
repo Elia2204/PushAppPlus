@@ -8,17 +8,26 @@ export type UserProfile = {
   lastResponseTimestamp?: number;
 };
 
+export type Comment = {
+  id: string;
+  userId: string;
+  userName: string;
+  userAvatar: string;
+  text: string;
+  createdAt: number;
+};
+
 export type Activity = {
   id: string;
   userId: string;
   userName: string;
   userAvatar: string;
-  action: 'completed' | 'skipped';
+action: 'completed' | 'skipped';
   photoUrl?: string; // Optional, only for 'completed'
   challengeText: string;
   createdAt: number;
   likes?: { [key: string]: boolean };
-  comments?: { [key: string]: { userId: string, userName: string, text: string, createdAt: number } };
+  comments?: { [key: string]: Comment };
 };
 
 export type Friendship = {

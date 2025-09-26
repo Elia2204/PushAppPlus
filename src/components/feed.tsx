@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { useRtdbList, useMemoFirebase, useDatabase, setRtdbNonBlocking } from '@/firebase';
 import type { Activity } from '@/lib/types';
 import { Card, CardHeader, CardContent, CardFooter } from '@/components/ui/card';
@@ -13,7 +14,7 @@ import { query, ref, orderByChild, limitToLast } from 'firebase/database';
 import { Skeleton } from './ui/skeleton';
 import { cn } from '@/lib/utils';
 import { useUser } from '@/firebase/auth/use-user';
-
+import { CommentSheet } from '@/components/comment-sheet';
 
 function ActivityCardSkeleton() {
   return (
@@ -37,7 +38,7 @@ function ActivityCardSkeleton() {
 }
 
 
-function ActivityCard({ activity }: { activity: Activity }) {
+function ActivityCard({ activity, onCommentClick }: { activity: Activity, onCommentClick: (activityId: string) => void }) {
   const { user } = useUser();
   const db = useDatabase();
   const timeAgo = activity.createdAt
@@ -49,6 +50,8 @@ function ActivityCard({ activity }: { activity: Activity }) {
 
   const likesCount = activity.likes ? Object.keys(activity.likes).length : 0;
   const hasLiked = user && activity.likes ? activity.likes[user.uid] === true : false;
+  const commentsCount = activity.comments ? Object.keys(activity.comments).length : 0;
+
 
   const handleLike = () => {
     if (!user || !db) return;
@@ -96,12 +99,24 @@ function ActivityCard({ activity }: { activity: Activity }) {
       )}
 
       <CardFooter className="flex flex-col items-start p-4">
+        <div className="flex items-center gap-4 text-muted-foreground w-full">
+          <button className="flex items-center gap-1.5 hover:text-primary transition-colors" onClick={handleLike}>
+            <Heart className={cn("h-5 w-5", hasLiked && 'fill-red-500 text-red-500')} />
+            <span className="text-sm font-medium">Mi piace</span>
+          </button>
+           <button className="flex items-center gap-1.5 hover:text-primary transition-colors" onClick={() => onCommentClick(activity.id)}>
+            <MessageCircle className="h-5 w-5" />
+             <span className="text-sm font-medium">Commenta</span>
+          </button>
+        </div>
+
         {likesCount > 0 && (
-          <p className="text-xs font-semibold text-muted-foreground mb-2">
+          <p className="text-xs font-semibold text-muted-foreground mt-3">
             Piace a {likesCount} {likesCount === 1 ? 'persona' : 'persone'}
           </p>
         )}
-        <p className="text-sm text-foreground mb-4">
+
+        <p className="text-sm text-foreground mt-2">
           <Link href={`/profile/${activity.userId}`} passHref>
              <span className="font-semibold hover:underline">{userName}</span>
           </Link>
@@ -110,16 +125,11 @@ function ActivityCard({ activity }: { activity: Activity }) {
           {' '}
           {activity.action === 'completed' && <span className="font-medium text-primary">{activity.challengeText}</span>}
         </p>
-        <div className="flex items-center gap-4 text-muted-foreground">
-          <button className="flex items-center gap-1.5 hover:text-primary transition-colors" onClick={handleLike}>
-            <Heart className={cn("h-5 w-5", hasLiked && 'fill-red-500 text-red-500')} />
-            <span className="text-sm font-medium">Mi piace</span>
+         {commentsCount > 0 && (
+          <button className="text-sm text-muted-foreground mt-2 hover:text-foreground" onClick={() => onCommentClick(activity.id)}>
+            Mostra tutti i {commentsCount} commenti
           </button>
-           <button className="flex items-center gap-1.5 hover:text-primary transition-colors">
-            <MessageCircle className="h-5 w-5" />
-             <span className="text-sm font-medium">Commenta</span>
-          </button>
-        </div>
+        )}
       </CardFooter>
     </Card>
   );
@@ -127,6 +137,8 @@ function ActivityCard({ activity }: { activity: Activity }) {
 
 export default function Feed() {
   const db = useDatabase();
+  const [isCommentSheetOpen, setCommentSheetOpen] = useState(false);
+  const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
 
   const activitiesQuery = useMemoFirebase(() => {
     if (!db) return null;
@@ -138,6 +150,12 @@ export default function Feed() {
   }, [db]);
 
   const { data: activities, isLoading, error } = useRtdbList<Activity>(activitiesQuery);
+
+  const handleCommentClick = (activityId: string) => {
+    setSelectedActivityId(activityId);
+    setCommentSheetOpen(true);
+  };
+
 
   if (isLoading) {
     return (
@@ -170,8 +188,15 @@ export default function Feed() {
   return (
     <div className="max-w-xl mx-auto py-2">
       {sortedActivities.map(activity => (
-        <ActivityCard key={activity.id} activity={activity} />
+        <ActivityCard key={activity.id} activity={activity} onCommentClick={handleCommentClick} />
       ))}
+      {selectedActivityId && (
+        <CommentSheet 
+          open={isCommentSheetOpen}
+          onOpenChange={setCommentSheetOpen}
+          activityId={selectedActivityId}
+        />
+      )}
     </div>
   );
 }
