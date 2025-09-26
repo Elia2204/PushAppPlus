@@ -38,19 +38,22 @@ function ActivityCard({ activity }: { activity: Activity }) {
   const timeAgo = activity.createdAt
     ? formatDistanceToNow(new Date(activity.createdAt), { addSuffix: true, locale: it })
     : 'Poco fa';
+  
+  const userName = activity.userName || 'Utente';
+  const userAvatar = activity.userAvatar;
 
   return (
     <Card className="w-full mb-4 shadow-md animate-scale-in">
       <CardHeader className="flex flex-row items-center gap-3 p-4">
         <Link href={`/profile/${activity.userId}`} passHref>
           <Avatar className="h-10 w-10 border">
-            <AvatarImage src={activity.userAvatar} alt={activity.userName} />
-            <AvatarFallback>{activity.userName.charAt(0)}</AvatarFallback>
+            <AvatarImage src={userAvatar} alt={userName} />
+            <AvatarFallback>{userName.charAt(0).toUpperCase()}</AvatarFallback>
           </Avatar>
         </Link>
         <div className="flex flex-col">
           <Link href={`/profile/${activity.userId}`} passHref>
-            <span className="font-semibold text-foreground hover:underline">{activity.userName}</span>
+            <span className="font-semibold text-foreground hover:underline">{userName}</span>
           </Link>
           <span className="text-xs text-muted-foreground">{timeAgo}</span>
         </div>
@@ -61,7 +64,7 @@ function ActivityCard({ activity }: { activity: Activity }) {
           <div className="relative w-full aspect-square bg-muted">
             <Image
               src={activity.photoUrl}
-              alt={`Foto della sfida di ${activity.userName}`}
+              alt={`Foto della sfida di ${userName}`}
               fill
               className="object-cover"
               sizes="(max-width: 768px) 100vw, 500px"
@@ -73,7 +76,7 @@ function ActivityCard({ activity }: { activity: Activity }) {
       <CardFooter className="flex flex-col items-start p-4">
         <p className="text-sm text-foreground mb-4">
           <Link href={`/profile/${activity.userId}`} passHref>
-             <span className="font-semibold hover:underline">{activity.userName}</span>
+             <span className="font-semibold hover:underline">{userName}</span>
           </Link>
           {' '}
           {activity.action === 'completed' ? 'ha completato la sfida:' : 'ha saltato la sfida di oggi.'}
@@ -145,5 +148,3 @@ export default function Feed() {
     </div>
   );
 }
-
-    

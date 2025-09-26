@@ -68,18 +68,18 @@ export default function Leaderboard() {
                   <Link href={`/profile/${user.id}`} passHref>
                     <div className="flex items-center gap-3 cursor-pointer">
                       <Avatar className="h-8 w-8 border">
-                        <AvatarImage src={user.avatarUrl} alt={user.name} />
-                        <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
+                        <AvatarImage src={user.avatarUrl || undefined} alt={user.name || 'Avatar utente'} />
+                        <AvatarFallback>{user.name ? user.name.charAt(0).toUpperCase() : 'U'}</AvatarFallback>
                       </Avatar>
-                      <span className="font-medium hover:underline">{user.name}</span>
+                      <span className="font-medium hover:underline">{user.name || 'Utente Sconosciuto'}</span>
                     </div>
                   </Link>
                 </TableCell>
-                <TableCell className="text-right font-semibold">{user.score}</TableCell>
+                <TableCell className="text-right font-semibold">{user.score || 0}</TableCell>
                 <TableCell className="text-right">
                   <div className="flex items-center justify-end gap-1 text-orange-500">
                     <Flame className="h-4 w-4" />
-                    <span className="font-semibold">{user.streak}</span>
+                    <span className="font-semibold">{user.streak || 0}</span>
                   </div>
                 </TableCell>
              </TableRow>
@@ -97,5 +97,3 @@ export default function Leaderboard() {
     </>
   );
 }
-
-    
