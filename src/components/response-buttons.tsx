@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Camera, Check, RefreshCw, Send, X, Loader2, SwitchCamera } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, addDocumentNonBlocking, updateDocumentNonBlocking, useMemoFirebase } from '@/firebase';
-import { doc, collection, Timestamp } from 'firebase/firestore';
+import { doc, collection, Timestamp, serverTimestamp } from 'firebase/firestore';
 import type { User as FirebaseUser } from 'firebase/auth';
 import type { UserProfile } from '@/lib/types';
 import { isToday, isYesterday } from 'date-fns';
@@ -139,9 +139,8 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         const photoUrl = await getDownloadURL(storageRef);
 
         const userUpdateData: any = {
-            lastResponseTimestamp: new Date(),
+            lastResponseTimestamp: serverTimestamp(),
             score: (userData.score || 0) + 1,
-            avatarUrl: userData.avatarUrl || `https://i.pravatar.cc/150?u=${user.uid}`
         };
 
         const lastResponseDate = userData.lastResponseTimestamp?.toDate();
@@ -163,7 +162,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
                 action: 'completed',
                 photoUrl: photoUrl,
                 challengeText: `${pushupCount} Flessioni`,
-                timestamp: Timestamp.now(),
+                timestamp: serverTimestamp(),
             });
         }
         
@@ -189,11 +188,11 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
 
 
   const handleSkip = () => {
-    if (!userDocRef || !firestore || !userData) return;
+    if (!userDocRef || !firestore || !userData || !user) return;
     
     // Update user stats
     updateDocumentNonBlocking(userDocRef, {
-        lastResponseTimestamp: new Date(),
+        lastResponseTimestamp: serverTimestamp(),
         streak: 0,
     });
     
@@ -205,7 +204,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         userAvatar: userData.avatarUrl,
         action: 'skipped',
         challengeText: `${pushupCount} Flessioni`,
-        timestamp: Timestamp.now(),
+        timestamp: serverTimestamp(),
     });
     
     toast({
