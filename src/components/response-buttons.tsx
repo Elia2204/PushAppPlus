@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
-import { Camera, Check, RefreshCw, Send, X } from 'lucide-react';
+import { Camera, Check, RefreshCw, Send, X, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useDoc, addDocumentNonBlocking, updateDocumentNonBlocking, useMemoFirebase } from '@/firebase';
 import { doc, serverTimestamp, increment, collection, Timestamp } from 'firebase/firestore';
@@ -22,6 +22,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
   const [cameraOpen, setCameraOpen] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [isInitializingCamera, setIsInitializingCamera] = useState(false);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | undefined>(undefined);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -37,41 +38,52 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
   const streamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => {
+    const getCameraPermission = async () => {
+      if (!cameraOpen) return;
+      
+      setIsInitializingCamera(true);
+      setHasCameraPermission(undefined);
+
+      if (typeof navigator.mediaDevices?.getUserMedia !== 'function') {
+        toast({
+          variant: 'destructive',
+          title: 'Fotocamera non supportata',
+          description: 'Il tuo browser non supporta l\'accesso alla fotocamera.',
+        });
+        setHasCameraPermission(false);
+        setIsInitializingCamera(false);
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+        setHasCameraPermission(true);
+      } catch (error) {
+        console.error('Error accessing camera:', error);
+        setHasCameraPermission(false);
+        toast({
+          variant: 'destructive',
+          title: 'Accesso alla fotocamera negato',
+          description: 'Abilita i permessi per la fotocamera nelle impostazioni del browser.',
+        });
+      } finally {
+        setIsInitializingCamera(false);
+      }
+    };
+
+    getCameraPermission();
+
+    // Cleanup function
     return () => {
       if (streamRef.current) {
         streamRef.current.getTracks().forEach(track => track.stop());
+        streamRef.current = null;
       }
     };
-  }, []);
-
-  const openCamera = async () => {
-    if (typeof navigator.mediaDevices?.getUserMedia !== 'function') {
-      toast({
-        variant: 'destructive',
-        title: 'Fotocamera non supportata',
-        description: 'Il tuo browser non supporta l\'accesso alla fotocamera.',
-      });
-      setHasCameraPermission(false);
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-      }
-      setHasCameraPermission(true);
-      setCameraOpen(true);
-    } catch (error) {
-      console.error('Error accessing camera:', error);
-      setHasCameraPermission(false);
-      toast({
-        variant: 'destructive',
-        title: 'Accesso alla fotocamera negato',
-        description: 'Abilita i permessi per la fotocamera nelle impostazioni del browser.',
-      });
-    }
-  };
+  }, [cameraOpen, toast]);
 
   const takePhoto = () => {
     if (videoRef.current && canvasRef.current) {
@@ -88,10 +100,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         const dataUrl = canvas.toDataURL('image/jpeg');
         setPhoto(dataUrl);
       }
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(track => track.stop());
-      }
-      setCameraOpen(false);
+      setCameraOpen(false); // This will trigger the cleanup in useEffect
     }
   };
   
@@ -172,23 +181,38 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
   if (cameraOpen) {
     return (
       <div className="fixed inset-0 z-20 bg-background flex flex-col justify-center items-center p-4">
-        <video ref={videoRef} className="w-full max-w-lg aspect-[4/3] rounded-md object-cover transform scale-x-[-1]" autoPlay muted playsInline />
+        <div className="relative w-full max-w-lg aspect-[4/3] rounded-lg border bg-muted overflow-hidden flex items-center justify-center">
+            <video 
+                ref={videoRef} 
+                className={cn(
+                    "h-full w-full object-cover transform scale-x-[-1] transition-opacity duration-300",
+                    isInitializingCamera ? 'opacity-0' : 'opacity-100'
+                )}
+                autoPlay 
+                muted 
+                playsInline 
+            />
+            {isInitializingCamera && (
+                 <div className="absolute flex flex-col items-center gap-2 text-foreground">
+                    <Loader2 className="h-8 w-8 animate-spin" />
+                    <p className="text-sm">Inizializzazione fotocamera...</p>
+                 </div>
+            )}
+        </div>
+
         {hasCameraPermission === false && (
-          <Alert variant="destructive" className="mt-4">
-            <AlertTitle>Accesso alla fotocamera richiesto</AlertTitle>
+          <Alert variant="destructive" className="mt-4 max-w-lg">
+            <AlertTitle>Accesso alla fotocamera negato</AlertTitle>
             <AlertDescription>
-              Per favore consenti l'accesso alla fotocamera per usare questa funzione.
+              Per favore consenti l'accesso alla fotocamera per usare questa funzione. Puoi dover ricaricare la pagina dopo aver concesso i permessi.
             </AlertDescription>
           </Alert>
         )}
-        <div className="flex items-center gap-4 mt-4">
-          <Button variant="ghost" onClick={() => {
-            setCameraOpen(false);
-            if (streamRef.current) {
-              streamRef.current.getTracks().forEach(track => track.stop());
-            }
-          }}><X className="h-6 w-6" /> Annulla</Button>
-          <Button onClick={takePhoto} className="h-16 w-16 rounded-full" disabled={!hasCameraPermission}>
+        <div className="flex items-center gap-4 mt-6">
+          <Button variant="ghost" size="lg" onClick={() => setCameraOpen(false)}>
+            <X className="mr-2 h-5 w-5" /> Annulla
+          </Button>
+          <Button onClick={takePhoto} className="h-16 w-16 rounded-full" disabled={!hasCameraPermission || isInitializingCamera}>
             <Camera className="h-8 w-8" />
           </Button>
         </div>
@@ -207,7 +231,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             <RefreshCw className="mr-2 h-5 w-5" /> Rifai
           </Button>
           <Button onClick={uploadAndSubmit} disabled={isUploading}>
-            {isUploading ? 'Invio...' : <><Send className="mr-2 h-5 w-5" /> Invia</>}
+            {isUploading ? <><Loader2 className="mr-2 h-5 w-5 animate-spin" />Invio...</> : <><Send className="mr-2 h-5 w-5" /> Invia</>}
           </Button>
         </div>
       </div>
@@ -230,7 +254,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
            <div className="flex flex-col gap-4 w-full max-w-sm">
              <Button
                 className="h-14 text-lg font-bold"
-                onClick={openCamera}
+                onClick={() => setCameraOpen(true)}
               >
                 <Camera className="mr-2 h-6 w-6" />
                 COMPLETA LA SFIDA
