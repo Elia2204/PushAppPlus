@@ -43,18 +43,6 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
 
   const streamRef = useRef<MediaStream | null>(null);
 
-  useEffect(() => {
-    // Stop any existing camera tracks when the component unmounts or camera is closed
-    return () => {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(track => track.stop());
-      }
-      if (countdownIntervalRef.current) {
-        clearInterval(countdownIntervalRef.current);
-      }
-    };
-  }, []);
-  
   const cleanupCamera = () => {
     if (streamRef.current) {
         streamRef.current.getTracks().forEach(track => track.stop());
@@ -67,13 +55,24 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
   }
 
   useEffect(() => {
+    // Stop any existing camera tracks when the component unmounts or camera is closed
+    return () => {
+      cleanupCamera();
+    };
+  }, []);
+  
+
+  useEffect(() => {
     const getCameraPermission = async () => {
       if (!cameraOpen) {
         cleanupCamera();
         return;
       }
       
-      cleanupCamera();
+      // Stop existing tracks before starting new ones
+      if (streamRef.current) {
+          streamRef.current.getTracks().forEach(track => track.stop());
+      }
 
       setIsInitializingCamera(true);
       setHasCameraPermission(undefined);
@@ -113,11 +112,15 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
   }, [cameraOpen, facingMode, toast]);
   
   const startReactionCountdown = () => {
+    if (countdownIntervalRef.current) {
+      clearInterval(countdownIntervalRef.current);
+    }
     setCountdown(BEREAL_COUNTDOWN_SECONDS);
     countdownIntervalRef.current = setInterval(() => {
       setCountdown(prev => {
         if (prev <= 1) {
           clearInterval(countdownIntervalRef.current!);
+          countdownIntervalRef.current = null;
           takePhoto(); // Automatically take the photo when countdown finishes
           return 0;
         }
@@ -161,6 +164,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
     setReactionPhoto(null);
     setPhotoStep('main');
     setFacingMode('environment');
+    setCameraOpen(true);
   };
 
   const handleFlipCamera = () => {
@@ -177,25 +181,24 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
     });
 
     try {
-        // For simplicity, we'll only upload the main photo for now.
-        // A more advanced implementation could combine them or upload both.
         const fileRef = storageRef(storage, `challenges/${user.uid}/${new Date().toISOString()}.jpg`);
         await uploadString(fileRef, mainPhoto, 'data_url');
         const photoUrl = await getDownloadURL(fileRef);
 
         await runTransaction(userDocRef, (currentData: UserProfile | null) => {
             if (currentData === null) {
-                return currentData;
+                return currentData; // User profile doesn't exist, abort transaction
             }
 
             const lastResponseDate = currentData.lastResponseTimestamp ? new Date(currentData.lastResponseTimestamp) : null;
             let newStreak = currentData.streak || 0;
 
             if (lastResponseDate && isYesterday(lastResponseDate)) {
-                newStreak = newStreak + 1;
+                newStreak = newStreak + 1; // Increment streak
             } else if (!lastResponseDate || !isToday(lastResponseDate)) {
-                newStreak = 1;
+                newStreak = 1; // Reset streak
             }
+            // If it's today, streak doesn't change
 
             return {
                 ...currentData,
@@ -215,7 +218,6 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             userAvatar: userData.avatarUrl,
             action: 'completed' as const,
             photoUrl: photoUrl,
-            // We could store the reaction photo URL here as well
             challengeText: `${pushupCount} Flessioni`,
             createdAt: serverTimestamp(),
         };
@@ -228,7 +230,10 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             duration: 3000,
         });
         
-        resetPhotos();
+        setMainPhoto(null);
+        setReactionPhoto(null);
+        setPhotoStep('main');
+        setFacingMode('environment');
 
     } catch (error) {
         console.error("Upload error:", error);
@@ -324,7 +329,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
               <Button variant="outline" size="lg" onClick={() => setCameraOpen(false)}>
                 <X className="mr-2 h-5 w-5" /> Annulla
               </Button>
-              <Button onClick={takePhoto} className="h-16 w-16 rounded-full" disabled={!hasCameraPermission || isInitializingCamera || photoStep === 'reaction'}>
+              <Button onClick={takePhoto} className="h-16 w-16 rounded-full" disabled={!hasCameraPermission || isInitializingCamera || (photoStep === 'reaction' && countdown > 0)}>
                 <Camera className="h-8 w-8" />
               </Button>
                <div className="w-[88px]"></div>
@@ -415,3 +420,5 @@ function Countdown() {
     </Card>
   )
 }
+
+    
