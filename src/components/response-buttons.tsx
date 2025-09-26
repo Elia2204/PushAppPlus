@@ -141,6 +141,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         const userUpdateData: any = {
             lastResponseTimestamp: new Date(),
             score: (userData.score || 0) + 1,
+            avatarUrl: userData.avatarUrl || `https://i.pravatar.cc/150?u=${user.uid}` // Ensure avatar exists
         };
 
         const lastResponseDate = userData.lastResponseTimestamp?.toDate();
@@ -151,17 +152,6 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         }
         
         await updateDocumentNonBlocking(userDocRef, userUpdateData);
-
-        const activityRef = collection(firestore, 'activities');
-        addDocumentNonBlocking(activityRef, {
-            userId: user.uid,
-            userName: userData.name,
-            userAvatar: userData.avatarUrl,
-            action: 'completed',
-            photoUrl: photoUrl,
-            challengeText: `${pushupCount} Flessioni`,
-            timestamp: new Date(),
-        });
         
         toast({
             title: 'Sfida completata!',
@@ -191,17 +181,6 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
     updateDocumentNonBlocking(userDocRef, {
         lastResponseTimestamp: new Date(),
         streak: 0,
-    });
-
-    // Create a new activity document for the skipped challenge
-    const activityRef = collection(firestore, 'activities');
-    addDocumentNonBlocking(activityRef, {
-        userId: user.uid,
-        userName: userData.name,
-        userAvatar: userData.avatarUrl,
-        action: 'skipped',
-        challengeText: `${pushupCount} Flessioni`,
-        timestamp: new Date(),
     });
     
     toast({
