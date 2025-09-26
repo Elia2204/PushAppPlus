@@ -1,6 +1,6 @@
 'use client';
 
-import { useRtdbList, useMemoFirebase, useDatabase, useAuth } from '@/firebase';
+import { useRtdbList, useMemoFirebase, useDatabase, setRtdbNonBlocking } from '@/firebase';
 import type { Activity } from '@/lib/types';
 import { Card, CardHeader, CardContent, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -9,7 +9,7 @@ import { it } from 'date-fns/locale';
 import Image from 'next/image';
 import { MessageCircle, Heart } from 'lucide-react';
 import Link from 'next/link';
-import { query, ref, orderByChild, limitToLast, set } from 'firebase/database';
+import { query, ref, orderByChild, limitToLast } from 'firebase/database';
 import { Skeleton } from './ui/skeleton';
 import { cn } from '@/lib/utils';
 import { useUser } from '@/firebase/auth/use-user';
@@ -57,9 +57,9 @@ function ActivityCard({ activity }: { activity: Activity }) {
     
     // Toggle the like status
     if (hasLiked) {
-      set(likeRef, null); // Using set with null to remove the key
+      setRtdbNonBlocking(likeRef, null); // Using set with null to remove the key
     } else {
-      set(likeRef, true);
+      setRtdbNonBlocking(likeRef, true);
     }
   };
 

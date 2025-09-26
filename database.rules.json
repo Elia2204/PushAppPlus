@@ -13,22 +13,19 @@
     "activities": {
       ".read": "auth != null",
       ".write": "auth != null",
-      "likes": {
-        ".write": "auth != null",
-        "$activityId": {
-          "likes": {
-            "$uid": {
-              // Users can only like/unlike for themselves
-              ".write": "auth != null && auth.uid === $uid"
-            }
+      ".indexOn": ["createdAt", "userId"],
+      "$activityId": {
+        "likes": {
+          "$uid": {
+            // Users can only like/unlike for themselves
+            ".write": "auth != null && auth.uid === $uid"
           }
+        },
+        "comments": {
+          // Logged-in users can write comments
+          ".write": "auth != null"
         }
-      },
-      "comments": {
-        // Logged-in users can write comments
-        ".write": "auth != null"
-      },
-      ".indexOn": ["createdAt", "userId"]
+      }
     },
     "friendships": {
       // Users can only write to their own friend list, but anyone can read.

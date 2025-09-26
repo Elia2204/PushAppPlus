@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/firebase/auth/use-user';
-import { useDatabase, useRtdbValue, useRtdbList, updateRtdbNonBlocking, useMemoFirebase, setRtdbNonBlocking } from '@/firebase';
+import { useDatabase, useRtdbValue, useRtdbList, updateRtdbNonBlocking, useMemoFirebase, setRtdbNonBlocking, removeRtdbNonBlocking } from '@/firebase';
 import { ref, query, orderByChild, equalTo, limitToLast, remove } from 'firebase/database';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -110,7 +110,7 @@ function UsersList() {
         if (!currentUser || !db) return;
         const friendshipRef = ref(db, `friendships/${currentUser.uid}/${targetUserId}`);
         if (isFollowing) {
-            remove(friendshipRef);
+            removeRtdbNonBlocking(friendshipRef);
         } else {
             setRtdbNonBlocking(friendshipRef, true);
         }
@@ -164,6 +164,30 @@ export default function ProfilePage() {
 
   const { data: userProfile, isLoading: isProfileLoading } = useRtdbValue<UserProfile>(userDocRef);
 
+  const allFriendshipsRef = useMemoFirebase(() => {
+    if(!db) return null;
+    return ref(db, 'friendships');
+  }, [db]);
+
+  const { data: allFriendships, isLoading: friendshipsLoading } = useRtdbValue<{[key:string]: Friendship}>(allFriendshipsRef);
+  
+  const { followersCount, followingCount } = useMemo(() => {
+    if (!user || !allFriendships) return { followersCount: 0, followingCount: 0 };
+    
+    let followers = 0;
+    Object.keys(allFriendships).forEach(uid => {
+      if (allFriendships[uid] && allFriendships[uid][user.uid]) {
+        followers++;
+      }
+    });
+
+    const following = allFriendships[user.uid] ? Object.keys(allFriendships[user.uid]).length : 0;
+    
+    return { followersCount: followers, followingCount: following };
+
+  }, [user, allFriendships]);
+
+
   const form = useForm<z.infer<typeof profileSchema>>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
@@ -216,7 +240,7 @@ export default function ProfilePage() {
     });
   }
 
-  const isLoading = isUserLoading || isProfileLoading;
+  const isLoading = isUserLoading || isProfileLoading || friendshipsLoading;
   
   if (isLoading || !user) {
     return (
@@ -270,12 +294,16 @@ export default function ProfilePage() {
             <h2 className="text-center text-3xl font-bold">{userProfile?.name}</h2>
             <div className="flex items-center gap-6 text-muted-foreground mt-4">
                 <div className="flex flex-col items-center gap-1">
-                    <span className="font-bold text-lg text-foreground">{userProfile?.score || 0}</span>
-                    <span className="text-xs">Punti</span>
+                    <span className="font-bold text-lg text-foreground">{followersCount}</span>
+                    <span className="text-xs">Follower</span>
                 </div>
                 <div className="flex flex-col items-center gap-1">
-                    <span className="font-bold text-lg text-foreground">{userProfile?.streak || 0}</span>
-                    <span className="text-xs">Streak</span>
+                    <span className="font-bold text-lg text-foreground">{followingCount}</span>
+                    <span className="text-xs">Seguiti</span>
+                </div>
+                <div className="flex flex-col items-center gap-1">
+                    <span className="font-bold text-lg text-foreground">{userProfile?.score || 0}</span>
+                    <span className="text-xs">Punti</span>
                 </div>
             </div>
         </div>
