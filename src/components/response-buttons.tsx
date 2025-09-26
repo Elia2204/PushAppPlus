@@ -138,18 +138,6 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         await uploadString(storageRef, photo, 'data_url');
         const photoUrl = await getDownloadURL(storageRef);
 
-        const activitiesCollection = collection(firestore, 'activities');
-        const activityData = {
-            userId: user.uid,
-            userName: userData.name || `User-${user.uid.substring(0, 5)}`,
-            userAvatar: userData.avatarUrl || `https://i.pravatar.cc/150?u=${user.uid}`,
-            action: 'completed' as const,
-            photoUrl: photoUrl,
-            challengeText: `${pushupCount} Flessioni`,
-            timestamp: serverTimestamp(),
-        };
-        await addDocumentNonBlocking(activitiesCollection, activityData);
-
         const userUpdateData: any = {
             lastResponseTimestamp: serverTimestamp(),
             score: increment(1)
@@ -194,18 +182,6 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         streak: 0,
     });
     
-    // Create an activity entry for the skip
-    const activitiesCollection = collection(firestore, 'activities');
-    const activityData = {
-        userId: user.uid,
-        userName: userData.name || `User-${user.uid.substring(0, 5)}`,
-        userAvatar: userData.avatarUrl || `https://i.pravatar.cc/150?u=${user.uid}`,
-        action: 'skipped' as const,
-        challengeText: `${pushupCount} Flessioni`,
-        timestamp: serverTimestamp(),
-    };
-    addDocumentNonBlocking(activitiesCollection, activityData);
-
     toast({
       title: 'Risposta salvata',
       description: 'Peccato! Ci vediamo alla prossima sfida.',

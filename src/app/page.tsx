@@ -3,7 +3,6 @@
 import { useRouter } from 'next/navigation';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ResponseView from "@/components/response-view";
-import Feed from "@/components/feed";
 import Leaderboard from "@/components/leaderboard";
 import { useUser } from "@/firebase/auth/use-user";
 import { useEffect } from "react";
@@ -68,16 +67,12 @@ export default function Home() {
         <div className="w-full">
           {user && <ResponseView user={user} />}
 
-          <Tabs defaultValue="feed" className="w-full mt-4">
+          <Tabs defaultValue="leaderboard" className="w-full mt-4">
             <div className="px-4">
-              <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="feed">Feed</TabsTrigger>
+              <TabsList className="grid w-full grid-cols-1">
                 <TabsTrigger value="leaderboard">Classifica</TabsTrigger>
               </TabsList>
             </div>
-            <TabsContent value="feed" className="px-4">
-              <Feed />
-            </TabsContent>
             <TabsContent value="leaderboard" className="px-4">
               <Leaderboard />
             </TabsContent>
