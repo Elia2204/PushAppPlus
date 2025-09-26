@@ -1,69 +1,27 @@
-/**
- * @file Firestore Security Rules
- * @description This ruleset enforces a strict user-ownership model for user profiles and allows public read access to activities.
- *
- * Data Structure:
- * - /users/{userId}: Stores public user profile data, with the document ID matching the Firebase Auth UID.
- * - /activities/{activityId}: Stores activity records. These are readable by anyone but only created by authenticated users with valid data.
- *
- * Key Security Decisions:
- * - User profiles are strictly owned and controlled by the authenticated user.
- * - Activities are publicly readable to facilitate a global feed.
- * - Listing of user documents is disallowed for privacy.
- */
+
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    /**
-     * @description Controls access to user profile documents.
-     * @path /users/{userId}
-     * @allow (create) User with UID 'nkIgtnjV95Yv7skxOMPCoKMo8A73' can create their profile.
-     * @deny (create) User with UID 'otherUserId' cannot create profile for 'nkIgtnjV95Yv7skxOMPCoKMo8A73'.
-     * @allow (get) User with UID 'nkIgtnjV95Yv7skxOMPCoKMo8A73' can get their profile.
-     * @deny (get) User with UID 'otherUserId' cannot get profile for 'nkIgtnjV95Yv7skxOMPCoKMo8A73'.
-     * @allow (update) User with UID 'nkIgtnjV95Yv7skxOMPCoKMo8A73' can update their profile.
-     * @deny (update) User with UID 'otherUserId' cannot update profile 'nkIgtnjV95Yv7skxOMPCoKMo8A73'.
-     * @allow (delete) User with UID 'nkIgtnjV95Yv7skxOMPCoKMo8A73' can delete their profile.
-     * @deny (delete) User with UID 'otherUserId' cannot delete profile 'nkIgtnjV95Yv7skxOMPCoKMo8A73'.
-     * @deny (list) No one can list user profiles.
-     * @principle Enforces document ownership for all operations on user profiles and prevents listing.
-     */
+    // Regola per la collezione `users`
+    // Permette di:
+    // - leggere qualsiasi profilo utente (per leaderboard e pagine profilo)
+    // - creare il proprio profilo (in fase di registrazione)
+    // - aggiornare SOLO il proprio profilo
     match /users/{userId} {
-      allow get: if isSignedIn() && isOwner(userId);
-      allow list: if false;
-      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == userId;
-      allow update: if isSignedIn() && isExistingOwner(userId) && request.resource.data.id == resource.data.id;
-      allow delete: if isSignedIn() && isExistingOwner(userId);
+      allow read;
+      allow create: if request.auth != null && request.auth.uid == userId;
+      allow update: if request.auth != null && request.auth.uid == userId;
     }
 
-    /**
-     * @description Controls access to activity documents.
-     * @path /activities/{activityId}
-     * @allow (get, list) Anyone can read activities.
-     * @allow (create) User with UID 'nkIgtnjV95Yv7skxOMPCoKMo8A73' can create an activity.
-     * @deny (create) User must be signed in to create an activity.
-     * @deny (update) No one can update activities.
-     * @deny (delete) No one can delete activities.
-     * @principle Allows public read access while enforcing ownership for creating and deleting activities.
-     */
+    // Regola per la collezione `activities`
+    // Permette di:
+    // - leggere l'intero feed di attività (per la pagina principale)
+    // - creare una nuova attività a proprio nome
     match /activities/{activityId} {
-      allow get, list: if true;
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
-      allow update, delete: if false;
+      allow read;
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
     }
-  }
-
-  // Helper functions
-  function isSignedIn() {
-    return request.auth != null;
-  }
-
-  function isOwner(userId) {
-    return request.auth.uid == userId;
-  }
-
-  function isExistingOwner(userId) {
-    return isOwner(userId) && resource != null;
   }
 }
