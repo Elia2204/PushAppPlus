@@ -4,8 +4,8 @@ import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Camera, Check, RefreshCw, Send, X, Loader2, SwitchCamera } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { useDatabase, updateRtdbNonBlocking, pushRtdbNonBlocking, useMemoFirebase } from '@/firebase';
-import { ref } from 'firebase/database';
+import { useDatabase, updateRtdbNonBlocking, pushRtdbNonBlocking, useMemoFirebase, runTransaction } from '@/firebase';
+import { ref, serverTimestamp } from 'firebase/database';
 import type { User as FirebaseUser } from 'firebase/auth';
 import type { UserProfile } from '@/lib/types';
 import { isToday, isYesterday } from 'date-fns';
@@ -132,39 +132,45 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         await uploadString(fileRef, photo, 'data_url');
         const photoUrl = await getDownloadURL(fileRef);
 
-        const lastResponseDate = userData.lastResponseTimestamp ? new Date(userData.lastResponseTimestamp) : null;
-        let newStreak = userData.streak || 0;
+        await runTransaction(userDocRef, (currentData: UserProfile | null) => {
+            if (currentData === null) {
+                // If the user profile doesn't exist, which shouldn't happen here.
+                // We return the original data to abort the transaction.
+                return currentData;
+            }
 
-        if (lastResponseDate && isYesterday(lastResponseDate)) {
-            newStreak = (userData.streak || 0) + 1;
-        } else if (!lastResponseDate || !isToday(lastResponseDate)) {
-            newStreak = 1;
-        }
+            const lastResponseDate = currentData.lastResponseTimestamp ? new Date(currentData.lastResponseTimestamp) : null;
+            let newStreak = currentData.streak || 0;
 
-        const userUpdateData = {
-            lastResponseTimestamp: Date.now(),
-            score: (userData.score || 0) + 1,
-            streak: newStreak,
-        };
-        
-        await updateRtdbNonBlocking(userDocRef, userUpdateData);
+            if (lastResponseDate && isYesterday(lastResponseDate)) {
+                newStreak = newStreak + 1;
+            } else if (!lastResponseDate || !isToday(lastResponseDate)) {
+                newStreak = 1;
+            }
+            // If it's the same day, streak doesn't change.
+
+            return {
+                ...currentData,
+                lastResponseTimestamp: Date.now(),
+                score: (currentData.score || 0) + 1,
+                streak: newStreak,
+            };
+        });
         
         const activityCollection = ref(db, 'activities');
-        const newActivityRef = pushRtdbNonBlocking(activityCollection, {
+        const newActivityData = {
             userId: user.uid,
             userName: userData.name,
-            userAvatar: userData.avatarUrl || `https://i.pravatar.cc/150?u=${user.uid}`,
-            action: 'completed',
+            userAvatar: userData.avatarUrl,
+            action: 'completed' as const,
             photoUrl: photoUrl,
             challengeText: `${pushupCount} Flessioni`,
-            createdAt: Date.now(),
-        });
+            createdAt: serverTimestamp(), // Use server-side timestamp
+        };
 
-        // Add the ID to the activity
-        if (newActivityRef && newActivityRef.key) {
-          const activityIdRef = ref(db, `activities/${newActivityRef.key}`);
-          updateRtdbNonBlocking(activityIdRef, { id: newActivityRef.key });
-        }
+        const newActivityRef = push(activityCollection);
+        // Set data including the ID
+        await updateRtdbNonBlocking(newActivityRef, { ...newActivityData, id: newActivityRef.key });
         
         toast({
             title: 'Sfida completata!',
