@@ -134,8 +134,6 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
 
         await runTransaction(userDocRef, (currentData: UserProfile | null) => {
             if (currentData === null) {
-                // If the user profile doesn't exist, which shouldn't happen here.
-                // We return the original data to abort the transaction.
                 return currentData;
             }
 
@@ -147,7 +145,6 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             } else if (!lastResponseDate || !isToday(lastResponseDate)) {
                 newStreak = 1;
             }
-            // If it's the same day, streak doesn't change.
 
             return {
                 ...currentData,
@@ -165,11 +162,10 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             action: 'completed' as const,
             photoUrl: photoUrl,
             challengeText: `${pushupCount} Flessioni`,
-            createdAt: serverTimestamp(), // Use server-side timestamp
+            createdAt: serverTimestamp(),
         };
 
         const newActivityRef = push(activityCollection);
-        // Set data including the ID
         await updateRtdbNonBlocking(newActivityRef, { ...newActivityData, id: newActivityRef.key });
         
         toast({
@@ -195,9 +191,13 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
   const handleSkip = () => {
     if (!userDocRef || !db || !userData || !user) return;
     
-    updateRtdbNonBlocking(userDocRef, {
+    runTransaction(userDocRef, (currentData: UserProfile | null) => {
+      if (currentData === null) return currentData;
+      return {
+        ...currentData,
         lastResponseTimestamp: Date.now(),
         streak: 0,
+      }
     });
     
     toast({
@@ -307,14 +307,14 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
        <div className="flex flex-col gap-4 w-full max-w-sm">
          <Button
             variant="default"
-            className="bg-green-500 hover:bg-green-600 text-white h-14 text-lg font-bold"
+            className="h-14 text-lg font-bold"
             onClick={() => setCameraOpen(true)}
           >
             <Check className="mr-2 h-6 w-6" />
             HO FATTO
           </Button>
           <Button
-            variant="destructive"
+            variant="secondary"
             className="h-14 text-lg font-bold"
             onClick={handleSkip}
           >
