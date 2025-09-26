@@ -2,9 +2,9 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
-import { Camera, Check, RefreshCw, Send, X, Loader2, SwitchCamera } from 'lucide-react';
+import { Camera, Check, RefreshCw, Send, X, Loader2, SwitchCamera, Beaker } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { useDatabase, runTransaction, useMemoFirebase, update } from '@/firebase';
+import { useDatabase, runTransaction, useMemoFirebase, update, set } from '@/firebase';
 import { ref, serverTimestamp, push } from 'firebase/database';
 import type { User as FirebaseUser } from 'firebase/auth';
 import type { UserProfile } from '@/lib/types';
@@ -13,6 +13,7 @@ import { getStorage, ref as storageRef, uploadString, getDownloadURL } from 'fir
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 const BEREAL_COUNTDOWN_SECONDS = 3;
 
@@ -60,6 +61,23 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
     };
   }, []);
   
+  const startReactionCountdown = () => {
+    if (countdownIntervalRef.current) {
+      clearInterval(countdownIntervalRef.current);
+    }
+    setCountdown(BEREAL_COUNTDOWN_SECONDS);
+    countdownIntervalRef.current = setInterval(() => {
+      setCountdown(prev => {
+        if (prev <= 1) {
+          clearInterval(countdownIntervalRef.current!);
+          countdownIntervalRef.current = null;
+          takeReactionPhoto(); // Call the specific function for the second photo
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  };
 
   useEffect(() => {
     const getCameraPermission = async () => {
@@ -129,24 +147,6 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
       }
     }
   }
-
-  const startReactionCountdown = () => {
-    if (countdownIntervalRef.current) {
-      clearInterval(countdownIntervalRef.current);
-    }
-    setCountdown(BEREAL_COUNTDOWN_SECONDS);
-    countdownIntervalRef.current = setInterval(() => {
-      setCountdown(prev => {
-        if (prev <= 1) {
-          clearInterval(countdownIntervalRef.current!);
-          countdownIntervalRef.current = null;
-          takeReactionPhoto();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-  };
 
   const takePhoto = () => {
     if (videoRef.current && canvasRef.current) {
@@ -279,6 +279,71 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
     });
   };
 
+  const handleTestSubmit = async () => {
+    if (!userDocRef || !userData || !db) return;
+
+    setIsUploading(true);
+    toast({
+        title: 'Invio test in corso...',
+        description: 'Creazione di un\'attività di test nel feed.',
+    });
+
+    try {
+        // Use a placeholder image from our JSON file
+        const photoUrl = PlaceHolderImages[0]?.imageUrl || 'https://placehold.co/600x800';
+
+        await runTransaction(userDocRef, (currentData: UserProfile | null) => {
+            if (currentData === null) return currentData;
+            const lastResponseDate = currentData.lastResponseTimestamp ? new Date(currentData.lastResponseTimestamp) : null;
+            let newStreak = currentData.streak || 0;
+            if (lastResponseDate && isYesterday(lastResponseDate)) {
+                newStreak = newStreak + 1;
+            } else if (!lastResponseDate || !isToday(lastResponseDate)) {
+                newStreak = 1;
+            }
+            return {
+                ...currentData,
+                lastResponseTimestamp: serverTimestamp(),
+                score: (currentData.score || 0) + 1,
+                streak: newStreak,
+            };
+        });
+
+        const activityCollection = ref(db, 'activities');
+        const newActivityRef = push(activityCollection);
+        
+        const newActivityData = {
+            id: newActivityRef.key,
+            userId: user.uid,
+            userName: userData.name,
+            userAvatar: userData.avatarUrl,
+            action: 'completed' as const,
+            photoUrl: photoUrl,
+            challengeText: `${pushupCount} Flessioni (Test)`,
+            createdAt: serverTimestamp(),
+        };
+
+        await set(newActivityRef, newActivityData);
+        
+        toast({
+            title: 'Test completato!',
+            description: 'L\'attività di test è stata aggiunta al feed.',
+            duration: 3000,
+        });
+
+    } catch (error) {
+        console.error("Test submit error:", error);
+        toast({
+            variant: 'destructive',
+            title: 'Errore nel test',
+            description: 'Non è stato possibile creare l\'attività di test.',
+        });
+    } finally {
+        setIsUploading(false);
+    }
+  };
+
+
   if (hasRespondedToday) {
      return (
         <div className="h-[calc(100svh-10rem)] flex flex-col justify-center items-center text-center p-4 animate-scale-in">
@@ -388,17 +453,30 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             variant="default"
             className="h-14 text-lg font-bold"
             onClick={() => setCameraOpen(true)}
+            disabled={isUploading}
           >
             <Check className="mr-2 h-6 w-6" />
             HO FATTO
           </Button>
           <Button
-            variant="outline"
+            variant="secondary"
             className="h-14 text-lg font-bold"
             onClick={handleSkip}
+            disabled={isUploading}
           >
             <X className="mr-2 h-6 w-6" />
             NON HO FATTO
+        </Button>
+       </div>
+       <div className="absolute bottom-4">
+         <Button
+            variant="link"
+            className="text-muted-foreground"
+            onClick={handleTestSubmit}
+            disabled={isUploading}
+        >
+            <Beaker className="mr-2 h-4 w-4" />
+            Test: Completa Sfida con Foto Placeholder
         </Button>
        </div>
     </div>
