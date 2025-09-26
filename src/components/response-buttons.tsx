@@ -150,24 +150,19 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         };
         await addDocumentNonBlocking(activitiesCollection, activityData);
 
-        // --- CORRECTED LOGIC ---
         const userUpdateData: any = {
             lastResponseTimestamp: serverTimestamp(),
             score: increment(1)
         };
 
         const lastResponseDate = userData.lastResponseTimestamp?.toDate();
-        // Check if the last response was yesterday to increment streak
         if (lastResponseDate && isYesterday(lastResponseDate)) {
             userUpdateData.streak = increment(1);
         } else if (!lastResponseDate || !isToday(lastResponseDate)) {
-            // If there's no last response or it wasn't today, reset streak to 1
             userUpdateData.streak = 1;
         }
-        // If it's today, we do nothing to streak, as it's already counted
         
         await updateDocumentNonBlocking(userDocRef, userUpdateData);
-        // --- END OF CORRECTION ---
 
         toast({
             title: 'Sfida completata!',
@@ -175,7 +170,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             duration: 3000,
         });
         
-        setPhoto(null); // Clear photo after successful submission
+        setPhoto(null);
 
     } catch (error) {
         console.error("Upload error:", error);
@@ -185,18 +180,31 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             description: 'Non è stato possibile caricare la tua foto. Riprova.',
         });
     } finally {
-        setIsUploading(false); // Ensure this is always called
+        setIsUploading(false);
     }
 };
 
 
   const handleSkip = () => {
-    if (!userDocRef || !firestore) return;
+    if (!userDocRef || !firestore || !userData) return;
     
+    // Update user stats
     updateDocumentNonBlocking(userDocRef, {
         lastResponseTimestamp: serverTimestamp(),
         streak: 0,
     });
+    
+    // Create an activity entry for the skip
+    const activitiesCollection = collection(firestore, 'activities');
+    const activityData = {
+        userId: user.uid,
+        userName: userData.name || `User-${user.uid.substring(0, 5)}`,
+        userAvatar: userData.avatarUrl || `https://i.pravatar.cc/150?u=${user.uid}`,
+        action: 'skipped' as const,
+        challengeText: `${pushupCount} Flessioni`,
+        timestamp: serverTimestamp(),
+    };
+    addDocumentNonBlocking(activitiesCollection, activityData);
 
     toast({
       title: 'Risposta salvata',
@@ -295,8 +303,8 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
            <p className="mb-6 font-semibold text-lg">Completa la sfida scattando una foto!</p>
            <div className="flex flex-col gap-4 w-full max-w-sm">
              <Button
-                style={{ backgroundColor: '#32CD32', color: 'white' }}
-                className="h-14 text-lg font-bold hover:bg-green-500/90"
+                variant="default"
+                className="h-14 text-lg font-bold"
                 onClick={() => setCameraOpen(true)}
               >
                 <Camera className="mr-2 h-6 w-6" />
@@ -304,8 +312,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
               </Button>
               <Button
                 variant="secondary"
-                style={{ backgroundColor: '#DC143C', color: 'white' }}
-                className="h-14 text-lg font-bold hover:bg-red-500/90"
+                className="h-14 text-lg font-bold"
                 onClick={handleSkip}
               >
                 <X className="mr-2 h-6 w-6" />

@@ -7,6 +7,7 @@ import type { Activity } from '@/lib/types';
 import Image from 'next/image';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy, limit } from 'firebase/firestore';
+import { CheckCircle2, XCircle } from 'lucide-react';
 
 
 export default function Feed() {
@@ -47,7 +48,8 @@ export default function Feed() {
                 </p>
               </div>
             </div>
-            {item.photoUrl && (
+            
+            {item.action === 'completed' && item.photoUrl && (
               <div className='relative aspect-square w-full'>
                 <Image 
                     src={item.photoUrl} 
@@ -59,9 +61,21 @@ export default function Feed() {
               </div>
             )}
              <div className="p-3">
-                 <p className="font-semibold text-sm">
-                   {item.challengeText || 'Sfida completata'}
-                 </p>
+              {item.action === 'completed' ? (
+                 <div className="flex items-center gap-2">
+                    <CheckCircle2 className="h-5 w-5 text-primary" />
+                    <p className="font-semibold text-sm">
+                      Ha completato la sfida: {item.challengeText || 'Flessioni'}
+                    </p>
+                 </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <XCircle className="h-5 w-5 text-secondary" />
+                  <p className="font-semibold text-sm text-muted-foreground">
+                    Ha saltato la sfida del giorno.
+                  </p>
+                </div>
+              )}
             </div>
           </Card>
         ))
