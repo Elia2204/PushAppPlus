@@ -8,9 +8,10 @@ import { useUser } from "@/firebase/auth/use-user";
 import { useEffect } from "react";
 import { getAuth, signOut } from "firebase/auth";
 import { Button } from '@/components/ui/button';
-import { LogOut, User as UserIcon } from 'lucide-react';
+import { LogOut, User as UserIcon, ScrollText } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
+import Feed from '@/components/feed';
 
 export default function Home() {
   const { user, loading: isUserLoading } = useUser();
@@ -48,6 +49,9 @@ export default function Home() {
   return (
     <div className="flex flex-col min-h-screen bg-background text-foreground">
       <header className="fixed top-0 left-0 right-0 z-10 flex justify-between items-center h-16 px-4 bg-background/80 backdrop-blur-sm border-b border-border">
+         <div className="absolute left-4 flex items-center space-x-1">
+           <ScrollText className="h-6 w-6" />
+        </div>
         <h1 className="text-xl font-bold text-center w-full">
           PushApp
         </h1>
@@ -67,12 +71,16 @@ export default function Home() {
         <div className="w-full">
           {user && <ResponseView user={user} />}
 
-          <Tabs defaultValue="leaderboard" className="w-full mt-4">
+          <Tabs defaultValue="feed" className="w-full mt-4">
             <div className="px-4">
-              <TabsList className="grid w-full grid-cols-1">
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="feed">Feed</TabsTrigger>
                 <TabsTrigger value="leaderboard">Classifica</TabsTrigger>
               </TabsList>
             </div>
+             <TabsContent value="feed">
+              <Feed />
+            </TabsContent>
             <TabsContent value="leaderboard" className="px-4">
               <Leaderboard />
             </TabsContent>

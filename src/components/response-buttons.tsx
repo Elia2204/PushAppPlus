@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Camera, Check, RefreshCw, Send, X, Loader2, SwitchCamera } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { useFirestore, useDoc, addDocumentNonBlocking, updateDocumentNonBlocking, useMemoFirebase } from '@/firebase';
+import { useFirestore, addDocumentNonBlocking, updateDocumentNonBlocking, useMemoFirebase } from '@/firebase';
 import { doc, collection, Timestamp } from 'firebase/firestore';
 import type { User as FirebaseUser } from 'firebase/auth';
 import type { UserProfile } from '@/lib/types';
@@ -141,7 +141,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         const userUpdateData: any = {
             lastResponseTimestamp: new Date(),
             score: (userData.score || 0) + 1,
-            avatarUrl: userData.avatarUrl || `https://i.pravatar.cc/150?u=${user.uid}` // Ensure avatar exists
+            avatarUrl: userData.avatarUrl || `https://i.pravatar.cc/150?u=${user.uid}`
         };
 
         const lastResponseDate = userData.lastResponseTimestamp?.toDate();
@@ -152,6 +152,20 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         }
         
         await updateDocumentNonBlocking(userDocRef, userUpdateData);
+        
+        // Create activity log
+        if (firestore) {
+            const activityCollection = collection(firestore, 'activities');
+            addDocumentNonBlocking(activityCollection, {
+                userId: user.uid,
+                userName: userData.name,
+                userAvatar: userData.avatarUrl || `https://i.pravatar.cc/150?u=${user.uid}`,
+                action: 'completed',
+                photoUrl: photoUrl,
+                challengeText: `${pushupCount} Flessioni`,
+                timestamp: Timestamp.now(),
+            });
+        }
         
         toast({
             title: 'Sfida completata!',
@@ -181,6 +195,17 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
     updateDocumentNonBlocking(userDocRef, {
         lastResponseTimestamp: new Date(),
         streak: 0,
+    });
+    
+    // Create activity log
+    const activityCollection = collection(firestore, 'activities');
+    addDocumentNonBlocking(activityCollection, {
+        userId: user.uid,
+        userName: userData.name,
+        userAvatar: userData.avatarUrl,
+        action: 'skipped',
+        challengeText: `${pushupCount} Flessioni`,
+        timestamp: Timestamp.now(),
     });
     
     toast({
