@@ -174,6 +174,8 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             description: 'La tua attività è stata registrata con successo.',
             duration: 3000,
         });
+        
+        setPhoto(null); // Clear photo after successful submission
 
     } catch (error) {
         console.error("Upload error:", error);
@@ -183,8 +185,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             description: 'Non è stato possibile caricare la tua foto. Riprova.',
         });
     } finally {
-        setIsUploading(false);
-        setPhoto(null);
+        setIsUploading(false); // Ensure this is always called
     }
 };
 
@@ -246,13 +247,16 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             </AlertDescription>
           </Alert>
         )}
-        <div className="flex items-center gap-4 mt-6">
-          <Button variant="ghost" size="lg" onClick={() => setCameraOpen(false)}>
-            <X className="mr-2 h-5 w-5" /> Annulla
-          </Button>
-          <Button onClick={takePhoto} className="h-16 w-16 rounded-full" disabled={!hasCameraPermission || isInitializingCamera}>
-            <Camera className="h-8 w-8" />
-          </Button>
+        <div className="flex items-center justify-center w-full mt-6">
+           <div className="flex items-center gap-4">
+              <Button variant="ghost" size="lg" onClick={() => setCameraOpen(false)}>
+                <X className="mr-2 h-5 w-5" /> Annulla
+              </Button>
+              <Button onClick={takePhoto} className="h-16 w-16 rounded-full" disabled={!hasCameraPermission || isInitializingCamera}>
+                <Camera className="h-8 w-8" />
+              </Button>
+               <div className="w-[88px]"></div>
+           </div>
         </div>
         <canvas ref={canvasRef} className="hidden"></canvas>
       </div>
@@ -291,19 +295,21 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
            <p className="mb-6 font-semibold text-lg">Completa la sfida scattando una foto!</p>
            <div className="flex flex-col gap-4 w-full max-w-sm">
              <Button
-                className="h-14 text-lg font-bold"
+                style={{ backgroundColor: '#32CD32', color: 'white' }}
+                className="h-14 text-lg font-bold hover:bg-green-500/90"
                 onClick={() => setCameraOpen(true)}
               >
                 <Camera className="mr-2 h-6 w-6" />
-                COMPLETA LA SFIDA
+                HO FATTO
               </Button>
               <Button
                 variant="secondary"
-                className="h-14 text-lg font-bold"
+                style={{ backgroundColor: '#DC143C', color: 'white' }}
+                className="h-14 text-lg font-bold hover:bg-red-500/90"
                 onClick={handleSkip}
               >
                 <X className="mr-2 h-6 w-6" />
-                PASSO
+                NON HO FATTO
             </Button>
            </div>
         </>
@@ -342,12 +348,10 @@ function Countdown() {
   }, []);
 
   return (
-    <Card className="py-2 px-4 inline-block">
-      <p className="text-xl font-mono font-semibold text-center tabular-nums">
+    <Card className="py-2 px-4 inline-block bg-accent">
+      <p className="text-xl font-mono font-semibold text-center tabular-nums text-accent-foreground">
         {timeLeft}
       </p>
     </Card>
   )
 }
-
-    

@@ -8,49 +8,65 @@ body {
 
 @layer base {
   :root {
-    /* BeReal-inspired dark theme */
-    --background: 0 0% 8%; /* Near black */
-    --foreground: 0 0% 98%; /* White */
-    --card: 0 0% 12%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 8%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%; /* White for primary actions */
-    --primary-foreground: 0 0% 9%; /* Black for text on primary buttons */
-    --secondary: 0 0% 24%; /* Dark gray for secondary actions */
-    --secondary-foreground: 0 0% 98%; /* White text on secondary buttons */
-    --muted: 0 0% 24%;
-    --muted-foreground: 0 0% 64%;
-    --accent: 0 0% 15%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 348 83% 47%; /* Keeping red for destructive states */
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 20%;
-    --input: 0 0% 20%;
-    --ring: 0 0% 64%;
+    /* PushApp Theme */
+    --background: 195 53% 95%; /* Light Blue - #E0F2F7 */
+    --foreground: 210 17% 20%; /* Dark Blue-Gray text for contrast */
+
+    --card: 0 0% 100%; /* White cards */
+    --card-foreground: 210 17% 20%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 210 17% 20%;
+
+    --primary: 120 61% 50%; /* Energetic Green - #32CD32 */
+    --primary-foreground: 0 0% 100%; /* White text */
+    
+    --secondary: 348 83% 47%; /* Strong Red - #DC143C */
+    --secondary-foreground: 0 0% 100%;
+
+    --muted: 195 53% 90%; /* Lighter Blue */
+    --muted-foreground: 210 17% 45%;
+
+    --accent: 45 100% 70%; /* Bright Yellow - #FFDA63 */
+    --accent-foreground: 240 10% 10%;
+
+    --destructive: 348 83% 47%; /* Use Secondary Red for destructive */
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 195 20% 88%;
+    --input: 195 20% 88%;
+    --ring: 120 61% 50%; /* Green for focus rings */
+
     --radius: 0.5rem;
   }
+
   .dark {
-    /* Identical to root for a consistent dark theme */
-    --background: 0 0% 8%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 12%;
+    /* BeReal-inspired dark theme */
+    --background: 222 84% 5%; /* Near black */
+    --foreground: 0 0% 98%; /* White */
+    --card: 222 84% 9%;
     --card-foreground: 0 0% 98%;
-    --popover: 0 0% 8%;
+    --popover: 222 84% 5%;
     --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 0 0% 9%;
-    --secondary: 0 0% 24%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 24%;
+    
+    --primary: 120 61% 50%; /* Energetic Green - #32CD32 */
+    --primary-foreground: 0 0% 100%; /* White text */
+
+    --secondary: 348 83% 47%; /* Strong Red - #DC143C */
+    --secondary-foreground: 0 0% 100%;
+
+    --muted: 222 84% 12%;
     --muted-foreground: 0 0% 64%;
-    --accent: 0 0% 15%;
-    --accent-foreground: 0 0% 98%;
+
+    --accent: 45 100% 70%; /* Bright Yellow - #FFDA63 */
+    --accent-foreground: 240 10% 10%;
+
     --destructive: 348 83% 47%;
     --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 20%;
-    --input: 0 0% 20%;
-    --ring: 0 0% 64%;
+
+    --border: 222 84% 15%;
+    --input: 222 84% 15%;
+    --ring: 120 61% 50%;
   }
 }
 
