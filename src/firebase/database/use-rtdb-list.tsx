@@ -41,10 +41,20 @@ export function useRtdbList<T = any>(
     const handleValue = (snapshot: DataSnapshot) => {
       if (snapshot.exists()) {
         const val = snapshot.val();
-        let results: ResultItemType[] = Object.keys(val).map(key => ({
-          ...(val[key] as T),
-          id: key,
-        }));
+        let results: ResultItemType[] = [];
+        if (Array.isArray(val)) {
+            // If Firebase returns an array (which can happen with certain queries), filter out nulls.
+            results = val.filter(item => item).map((item, index) => ({
+                ...item,
+                id: item.id || String(index), // Use existing id or fallback to index
+            }));
+        } else if (typeof val === 'object' && val !== null) {
+            // Handle data as an object.
+            results = Object.keys(val).map(key => ({
+                ...(val[key] as T),
+                id: key,
+            }));
+        }
         setData(results);
       } else {
         setData([]);
@@ -72,5 +82,3 @@ export function useRtdbList<T = any>(
 
   return { data, isLoading, error };
 }
-
-    
