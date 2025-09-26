@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
-import { Camera, Check, RefreshCw, Send, X, Loader2 } from 'lucide-react';
+import { Camera, Check, RefreshCw, Send, X, Loader2, SwitchCamera } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useDoc, addDocumentNonBlocking, updateDocumentNonBlocking, useMemoFirebase } from '@/firebase';
 import { doc, serverTimestamp, increment, collection, Timestamp } from 'firebase/firestore';
@@ -24,6 +24,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
   const [isUploading, setIsUploading] = useState(false);
   const [isInitializingCamera, setIsInitializingCamera] = useState(false);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | undefined>(undefined);
+  const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { toast } = useToast();
@@ -38,9 +39,29 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
   const streamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => {
+    // Stop any existing camera tracks when the component unmounts or camera is closed
+    return () => {
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     const getCameraPermission = async () => {
-      if (!cameraOpen) return;
+      if (!cameraOpen) {
+        if (streamRef.current) {
+            streamRef.current.getTracks().forEach(track => track.stop());
+            streamRef.current = null;
+        }
+        return;
+      }
       
+      // Stop previous stream if it exists
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
+      }
+
       setIsInitializingCamera(true);
       setHasCameraPermission(undefined);
 
@@ -55,7 +76,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         return;
       }
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode } });
         streamRef.current = stream;
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
@@ -76,14 +97,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
 
     getCameraPermission();
 
-    // Cleanup function
-    return () => {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(track => track.stop());
-        streamRef.current = null;
-      }
-    };
-  }, [cameraOpen, toast]);
+  }, [cameraOpen, facingMode, toast]);
 
   const takePhoto = () => {
     if (videoRef.current && canvasRef.current) {
@@ -93,16 +107,22 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
       canvas.height = video.videoHeight;
       const context = canvas.getContext('2d');
       if (context) {
-        // Flip the image horizontally for a mirror effect
-        context.translate(video.videoWidth, 0);
-        context.scale(-1, 1);
+        // Flip the image horizontally for a mirror effect only if using the front camera
+        if (facingMode === 'user') {
+          context.translate(video.videoWidth, 0);
+          context.scale(-1, 1);
+        }
         context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
         const dataUrl = canvas.toDataURL('image/jpeg');
         setPhoto(dataUrl);
       }
-      setCameraOpen(false); // This will trigger the cleanup in useEffect
+      setCameraOpen(false);
     }
   };
+
+  const handleFlipCamera = () => {
+    setFacingMode(prev => (prev === 'user' ? 'environment' : 'user'));
+  }
   
   const uploadAndSubmit = async () => {
     if (!photo || !userDocRef || !userData || !firestore) return;
@@ -128,7 +148,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         challengeText: `${pushupCount} Flessioni`,
         timestamp: serverTimestamp(),
       };
-      addDocumentNonBlocking(activitiesCollection, activityData);
+      await addDocumentNonBlocking(activitiesCollection, activityData);
   
       const userUpdateData: any = {
         lastResponseTimestamp: serverTimestamp(),
@@ -142,7 +162,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         userUpdateData.streak = 1;
       }
   
-      updateDocumentNonBlocking(userDocRef, userUpdateData);
+      await updateDocumentNonBlocking(userDocRef, userUpdateData);
   
       toast({
         title: 'Sfida completata!',
@@ -185,8 +205,9 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             <video 
                 ref={videoRef} 
                 className={cn(
-                    "h-full w-full object-cover transform scale-x-[-1] transition-opacity duration-300",
-                    isInitializingCamera ? 'opacity-0' : 'opacity-100'
+                    "h-full w-full object-cover transition-opacity duration-300",
+                    isInitializingCamera ? 'opacity-0' : 'opacity-100',
+                    facingMode === 'user' && 'transform scale-x-[-1]'
                 )}
                 autoPlay 
                 muted 
@@ -198,6 +219,15 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
                     <p className="text-sm">Inizializzazione fotocamera...</p>
                  </div>
             )}
+            <Button
+                variant="outline"
+                size="icon"
+                onClick={handleFlipCamera}
+                className="absolute bottom-4 right-4 rounded-full bg-background/50 backdrop-blur-sm hover:bg-background/70"
+                disabled={isInitializingCamera || !hasCameraPermission}
+            >
+                <SwitchCamera className="h-5 w-5" />
+            </Button>
         </div>
 
         {hasCameraPermission === false && (
@@ -311,3 +341,5 @@ function Countdown() {
     </Card>
   )
 }
+
+    
