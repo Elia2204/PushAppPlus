@@ -17,12 +17,12 @@
       "$activityId": {
         "likes": {
           "$uid": {
-            // Users can only like/unlike for themselves
+            // Any authenticated user can like/unlike for themselves
             ".write": "auth != null && auth.uid === $uid"
           }
         },
         "comments": {
-          // Logged-in users can write comments
+          // Any authenticated user can write comments
           ".write": "auth != null"
         }
       }

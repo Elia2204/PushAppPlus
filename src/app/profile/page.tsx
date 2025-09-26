@@ -173,7 +173,7 @@ export default function ProfilePage() {
 
   const followingCount = useMemo(() => {
     if (!myFriendships) return 0;
-    return Object.keys(myFriendships).filter(key => key !== 'id').length;
+    return Object.keys(myFriendships).filter(key => myFriendships[key] === true).length;
   }, [myFriendships]);
 
 

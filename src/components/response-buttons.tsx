@@ -199,7 +199,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         await uploadString(fileRef, mainPhoto, 'data_url');
         const photoUrl = await getDownloadURL(fileRef);
 
-        await runTransaction(userDocRef, (currentData: UserProfile | null) => {
+        const transactionResult = runTransaction(userDocRef, (currentData: UserProfile | null) => {
             if (currentData === null) {
                 return currentData; 
             }
@@ -221,8 +221,8 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             };
         });
         
-        const activityCollection = ref(db, 'activities');
-        const newActivityRef = push(activityCollection);
+        const activityCollectionRef = ref(db, 'activities');
+        const newActivityRef = push(activityCollectionRef);
         
         const newActivityData = {
             id: newActivityRef.key,
@@ -235,7 +235,9 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             createdAt: serverTimestamp(),
         };
 
-        await update(newActivityRef, newActivityData);
+        const updatePromise = set(newActivityRef, newActivityData);
+
+        await Promise.all([transactionResult, updatePromise]);
         
         toast({
             title: 'Sfida completata!',
@@ -289,10 +291,9 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
     });
 
     try {
-        // Use a placeholder image from our JSON file
         const photoUrl = PlaceHolderImages[0]?.imageUrl || 'https://placehold.co/600x800';
 
-        await runTransaction(userDocRef, (currentData: UserProfile | null) => {
+        const transactionResult = runTransaction(userDocRef, (currentData: UserProfile | null) => {
             if (currentData === null) return currentData;
             const lastResponseDate = currentData.lastResponseTimestamp ? new Date(currentData.lastResponseTimestamp) : null;
             let newStreak = currentData.streak || 0;
@@ -309,8 +310,8 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             };
         });
 
-        const activityCollection = ref(db, 'activities');
-        const newActivityRef = push(activityCollection);
+        const activityCollectionRef = ref(db, 'activities');
+        const newActivityRef = push(activityCollectionRef);
         
         const newActivityData = {
             id: newActivityRef.key,
@@ -323,7 +324,9 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             createdAt: serverTimestamp(),
         };
 
-        await set(newActivityRef, newActivityData);
+        const updatePromise = set(newActivityRef, newActivityData);
+
+        await Promise.all([transactionResult, updatePromise]);
         
         toast({
             title: 'Test completato!',
@@ -442,7 +445,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
     <div className="h-[calc(100svh-10rem)] flex flex-col justify-center items-center text-center p-4">
       <div className="mb-8">
         <p className="text-lg md:text-xl text-muted-foreground">Oggi devi fare:</p>
-        <p className="text-8xl md:text-9xl font-bold text-foreground animate-scale-in">
+        <p className="text-6xl md:text-8xl font-bold text-foreground animate-scale-in">
           {pushupCount}
         </p>
         <p className="text-xl md:text-2xl font-semibold uppercase text-muted-foreground">Flessioni</p>

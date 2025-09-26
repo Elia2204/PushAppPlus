@@ -71,13 +71,14 @@ export function CommentSheet({ open, onOpenChange, activityId }: { open: boolean
   }, [db, activityId]);
 
   const { data: comments, isLoading } = useRtdbValue<{ [key: string]: Comment }>(commentsRef);
+  
   const commentsArray: Comment[] = comments 
     ? Object.keys(comments)
         .map(key => ({
             ...(comments[key] as Comment),
             id: key,
         }))
-        .sort((a,b) => a.createdAt - b.createdAt) 
+        .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
     : [];
 
 
@@ -95,7 +96,8 @@ export function CommentSheet({ open, onOpenChange, activityId }: { open: boolean
     
     const newCommentRef = pushRtdbNonBlocking(commentsRef, {});
     if (newCommentRef) {
-        setRtdbNonBlocking(newCommentRef, {...commentData, id: newCommentRef.key});
+        const fullCommentData = {...commentData, id: newCommentRef.key};
+        setRtdbNonBlocking(newCommentRef, fullCommentData);
         setNewComment("");
         toast({ title: "Commento aggiunto!" });
     } else {
