@@ -5,7 +5,7 @@ service cloud.firestore {
     // Regole per i profili utente
     match /users/{userId} {
       // Chiunque può leggere i profili (necessario per la classifica)
-      allow read: if true;
+      allow read: if request.auth != null;
       // Solo il proprietario dell'account può scrivere o aggiornare il proprio profilo
       allow write: if request.auth.uid == userId;
     }
