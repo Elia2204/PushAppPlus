@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/sheet";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { useDatabase, useRtdbValue, useMemoFirebase, pushRtdbNonBlocking } from '@/firebase';
+import { useDatabase, useRtdbValue, useMemoFirebase, pushRtdbNonBlocking, setRtdbNonBlocking } from '@/firebase';
 import { useUser } from '@/firebase/auth/use-user';
 import { ref, serverTimestamp } from 'firebase/database';
 import type { Activity, Comment } from '@/lib/types';
@@ -75,7 +75,7 @@ export function CommentSheet({ open, onOpenChange, activityId }: { open: boolean
 
 
   const handleAddComment = () => {
-    if (!newComment.trim() || !user || !db) return;
+    if (!newComment.trim() || !user || !db || !commentsRef) return;
     setIsSubmitting(true);
 
     const commentData = {
