@@ -1,6 +1,6 @@
 'use client';
 
-import { useRtdbList, useMemoFirebase, useDatabase } from '@/firebase';
+import { useRtdbList, useMemoFirebase, useDatabase, useAuth } from '@/firebase';
 import type { Activity } from '@/lib/types';
 import { Card, CardHeader, CardContent, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -9,8 +9,11 @@ import { it } from 'date-fns/locale';
 import Image from 'next/image';
 import { MessageCircle, Heart } from 'lucide-react';
 import Link from 'next/link';
-import { query, ref, orderByChild, limitToLast } from 'firebase/database';
+import { query, ref, orderByChild, limitToLast, set } from 'firebase/database';
 import { Skeleton } from './ui/skeleton';
+import { cn } from '@/lib/utils';
+import { useUser } from '@/firebase/auth/use-user';
+
 
 function ActivityCardSkeleton() {
   return (
@@ -35,6 +38,8 @@ function ActivityCardSkeleton() {
 
 
 function ActivityCard({ activity }: { activity: Activity }) {
+  const { user } = useUser();
+  const db = useDatabase();
   const timeAgo = activity.createdAt
     ? formatDistanceToNow(new Date(activity.createdAt), { addSuffix: true, locale: it })
     : 'Poco fa';
@@ -42,13 +47,30 @@ function ActivityCard({ activity }: { activity: Activity }) {
   const userName = activity.userName || 'Utente';
   const userAvatar = activity.userAvatar;
 
+  const likesCount = activity.likes ? Object.keys(activity.likes).length : 0;
+  const hasLiked = user && activity.likes ? activity.likes[user.uid] === true : false;
+
+  const handleLike = () => {
+    if (!user || !db) return;
+
+    const likeRef = ref(db, `activities/${activity.id}/likes/${user.uid}`);
+    
+    // Toggle the like status
+    if (hasLiked) {
+      set(likeRef, null); // Using set with null to remove the key
+    } else {
+      set(likeRef, true);
+    }
+  };
+
+
   return (
     <Card className="w-full mb-4 shadow-md animate-scale-in">
       <CardHeader className="flex flex-row items-center gap-3 p-4">
         <Link href={`/profile/${activity.userId}`} passHref>
           <Avatar className="h-10 w-10 border">
             <AvatarImage src={userAvatar || undefined} alt={userName} />
-            <AvatarFallback>{userName.charAt(0).toUpperCase() || 'U'}</AvatarFallback>
+            <AvatarFallback>{userName ? userName.charAt(0).toUpperCase() : 'U'}</AvatarFallback>
           </Avatar>
         </Link>
         <div className="flex flex-col">
@@ -74,6 +96,11 @@ function ActivityCard({ activity }: { activity: Activity }) {
       )}
 
       <CardFooter className="flex flex-col items-start p-4">
+        {likesCount > 0 && (
+          <p className="text-xs font-semibold text-muted-foreground mb-2">
+            Piace a {likesCount} {likesCount === 1 ? 'persona' : 'persone'}
+          </p>
+        )}
         <p className="text-sm text-foreground mb-4">
           <Link href={`/profile/${activity.userId}`} passHref>
              <span className="font-semibold hover:underline">{userName}</span>
@@ -84,8 +111,8 @@ function ActivityCard({ activity }: { activity: Activity }) {
           {activity.action === 'completed' && <span className="font-medium text-primary">{activity.challengeText}</span>}
         </p>
         <div className="flex items-center gap-4 text-muted-foreground">
-          <button className="flex items-center gap-1.5 hover:text-primary transition-colors">
-            <Heart className="h-5 w-5" />
+          <button className="flex items-center gap-1.5 hover:text-primary transition-colors" onClick={handleLike}>
+            <Heart className={cn("h-5 w-5", hasLiked && 'fill-red-500 text-red-500')} />
             <span className="text-sm font-medium">Mi piace</span>
           </button>
            <button className="flex items-center gap-1.5 hover:text-primary transition-colors">

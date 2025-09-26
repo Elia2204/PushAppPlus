@@ -1,6 +1,6 @@
 'use client';
     
-import { set, update, push, ref, DatabaseReference, serverTimestamp } from 'firebase/database';
+import { set, update, push, ref, DatabaseReference, serverTimestamp, remove } from 'firebase/database';
 
 export function setRtdbNonBlocking(dbRef: DatabaseReference, data: any) {
   set(dbRef, data).catch(error => {
@@ -23,4 +23,10 @@ export function pushRtdbNonBlocking(dbRef: DatabaseReference, data: any) {
     console.error("RealtimeDB Error (push):", error, "at path:", dbRef.toString());
     return null;
   }
+}
+
+export function removeRtdbNonBlocking(dbRef: DatabaseReference) {
+    remove(dbRef).catch(error => {
+        console.error("RealtimeDB Error (remove):", error, "at path:", dbRef.toString());
+    });
 }

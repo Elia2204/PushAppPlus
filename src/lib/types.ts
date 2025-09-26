@@ -17,4 +17,10 @@ export type Activity = {
   photoUrl?: string; // Optional, only for 'completed'
   challengeText: string;
   createdAt: number;
+  likes?: { [key: string]: boolean };
+  comments?: { [key: string]: { userId: string, userName: string, text: string, createdAt: number } };
+};
+
+export type Friendship = {
+  [key: string]: boolean;
 };

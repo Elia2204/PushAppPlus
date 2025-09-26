@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/firebase/auth/use-user';
-import { useDatabase, useRtdbValue, useRtdbList, updateRtdbNonBlocking, useMemoFirebase } from '@/firebase';
-import { ref, query, orderByChild, equalTo, limitToLast } from 'firebase/database';
+import { useDatabase, useRtdbValue, useRtdbList, updateRtdbNonBlocking, useMemoFirebase, setRtdbNonBlocking } from '@/firebase';
+import { ref, query, orderByChild, equalTo, limitToLast, remove } from 'firebase/database';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -13,9 +13,9 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import type { UserProfile, Activity } from '@/lib/types';
+import type { UserProfile, Activity, Friendship } from '@/lib/types';
 import Link from 'next/link';
-import { ArrowLeft, Trash2 } from 'lucide-react';
+import { ArrowLeft, Trash2, UserPlus, UserCheck } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   AlertDialog,
@@ -85,6 +85,67 @@ function UserActivityFeed({ userId }: { userId: string }) {
                     />
                 </div>
             ))}
+        </div>
+    );
+}
+
+function UsersList() {
+    const { user: currentUser } = useUser();
+    const db = useDatabase();
+    
+    const usersQuery = useMemoFirebase(() => {
+        if (!db) return null;
+        return query(ref(db, 'users'), orderByChild('name'));
+    }, [db]);
+    
+    const friendshipsRef = useMemoFirebase(() => {
+        if (!db || !currentUser) return null;
+        return ref(db, `friendships/${currentUser.uid}`);
+    },[db, currentUser]);
+
+    const { data: users, isLoading: usersLoading } = useRtdbList<UserProfile>(usersQuery);
+    const { data: friendships, isLoading: friendshipsLoading } = useRtdbValue<Friendship>(friendshipsRef);
+
+    const handleFollow = (targetUserId: string, isFollowing: boolean) => {
+        if (!currentUser || !db) return;
+        const friendshipRef = ref(db, `friendships/${currentUser.uid}/${targetUserId}`);
+        if (isFollowing) {
+            remove(friendshipRef);
+        } else {
+            setRtdbNonBlocking(friendshipRef, true);
+        }
+    };
+
+    if (usersLoading || friendshipsLoading) {
+        return <p className="text-center text-muted-foreground mt-4">Caricamento utenti...</p>;
+    }
+
+    return (
+        <div className="space-y-2 mt-4">
+            {users?.filter(u => u.id !== currentUser?.uid).map(user => {
+                const isFollowing = friendships ? friendships[user.id] === true : false;
+                return (
+                    <div key={user.id} className="flex items-center justify-between p-2 rounded-lg hover:bg-muted">
+                        <Link href={`/profile/${user.id}`} passHref>
+                           <div className="flex items-center gap-3 cursor-pointer">
+                                <Avatar className="h-10 w-10 border">
+                                    <AvatarImage src={user.avatarUrl} alt={user.name} />
+                                    <AvatarFallback>{user.name ? user.name.charAt(0).toUpperCase() : 'U'}</AvatarFallback>
+                                </Avatar>
+                                <span className="font-medium">{user.name}</span>
+                            </div>
+                        </Link>
+                        <Button 
+                            variant={isFollowing ? 'secondary' : 'default'} 
+                            size="sm"
+                            onClick={() => handleFollow(user.id, isFollowing)}
+                        >
+                            {isFollowing ? <UserCheck className="mr-2 h-4 w-4" /> : <UserPlus className="mr-2 h-4 w-4" />}
+                            {isFollowing ? 'Segui già' : 'Segui'}
+                        </Button>
+                    </div>
+                );
+            })}
         </div>
     );
 }
@@ -220,10 +281,14 @@ export default function ProfilePage() {
         </div>
         
         <Tabs defaultValue="activity" className="w-full">
-            <TabsList className="grid w-full grid-cols-2">
+            <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="activity">Attività</TabsTrigger>
+              <TabsTrigger value="users">Utenti</TabsTrigger>
               <TabsTrigger value="settings">Impostazioni</TabsTrigger>
             </TabsList>
+            <TabsContent value="users">
+                <UsersList />
+            </TabsContent>
             <TabsContent value="settings">
                 <Card className="w-full mt-2 bg-transparent border-none shadow-none">
                     <Form {...form}>
