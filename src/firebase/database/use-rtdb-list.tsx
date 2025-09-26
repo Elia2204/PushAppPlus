@@ -42,14 +42,19 @@ export function useRtdbList<T = any>(
       if (snapshot.exists()) {
         const val = snapshot.val();
         let results: ResultItemType[] = [];
+        
+        // Firebase can return an array for queries with orderBy.
         if (Array.isArray(val)) {
             // If Firebase returns an array (which can happen with certain queries), filter out nulls.
+            // When using limitToLast, Firebase might include nulls for sparse arrays.
             results = val.filter(item => item).map((item, index) => ({
                 ...item,
-                id: item.id || String(index), // Use existing id or fallback to index
+                // If the item doesn't have its own ID, we can't rely on the array index.
+                // It's crucial that data pushed to lists has a unique ID stored in it.
+                id: item.id || `generated-id-${index}`,
             }));
         } else if (typeof val === 'object' && val !== null) {
-            // Handle data as an object.
+            // Handle data as an object (the most common case).
             results = Object.keys(val).map(key => ({
                 ...(val[key] as T),
                 id: key,
@@ -57,7 +62,7 @@ export function useRtdbList<T = any>(
         }
         setData(results);
       } else {
-        setData([]);
+        setData([]); // No data exists at the query location.
       }
       setError(null);
       setIsLoading(false);
