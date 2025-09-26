@@ -164,30 +164,6 @@ export default function ProfilePage() {
 
   const { data: userProfile, isLoading: isProfileLoading } = useRtdbValue<UserProfile>(userDocRef);
 
-  const allFriendshipsRef = useMemoFirebase(() => {
-    if(!db) return null;
-    return ref(db, 'friendships');
-  }, [db]);
-
-  const { data: allFriendships, isLoading: friendshipsLoading } = useRtdbValue<{[key:string]: Friendship}>(allFriendshipsRef);
-  
-  const { followersCount, followingCount } = useMemo(() => {
-    if (!user || !allFriendships) return { followersCount: 0, followingCount: 0 };
-    
-    let followers = 0;
-    Object.keys(allFriendships).forEach(uid => {
-      if (allFriendships[uid] && allFriendships[uid][user.uid]) {
-        followers++;
-      }
-    });
-
-    const following = allFriendships[user.uid] ? Object.keys(allFriendships[user.uid]).length : 0;
-    
-    return { followersCount: followers, followingCount: following };
-
-  }, [user, allFriendships]);
-
-
   const form = useForm<z.infer<typeof profileSchema>>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
@@ -240,7 +216,7 @@ export default function ProfilePage() {
     });
   }
 
-  const isLoading = isUserLoading || isProfileLoading || friendshipsLoading;
+  const isLoading = isUserLoading || isProfileLoading;
   
   if (isLoading || !user) {
     return (
@@ -294,16 +270,12 @@ export default function ProfilePage() {
             <h2 className="text-center text-3xl font-bold">{userProfile?.name}</h2>
             <div className="flex items-center gap-6 text-muted-foreground mt-4">
                 <div className="flex flex-col items-center gap-1">
-                    <span className="font-bold text-lg text-foreground">{followersCount}</span>
-                    <span className="text-xs">Follower</span>
-                </div>
-                <div className="flex flex-col items-center gap-1">
-                    <span className="font-bold text-lg text-foreground">{followingCount}</span>
-                    <span className="text-xs">Seguiti</span>
-                </div>
-                <div className="flex flex-col items-center gap-1">
                     <span className="font-bold text-lg text-foreground">{userProfile?.score || 0}</span>
                     <span className="text-xs">Punti</span>
+                </div>
+                 <div className="flex flex-col items-center gap-1">
+                    <span className="font-bold text-lg text-foreground">{userProfile?.streak || 0}</span>
+                    <span className="text-xs">Streak</span>
                 </div>
             </div>
         </div>
