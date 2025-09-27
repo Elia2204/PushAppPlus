@@ -78,6 +78,8 @@ export function CommentSheet({ open, onOpenChange, activityId }: { open: boolean
             ...(comments[key] as Comment),
             id: key,
         }))
+        // This is the fix: only include comments that have a valid, server-set timestamp.
+        .filter(comment => typeof comment.createdAt === 'number')
         .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
     : [];
 
