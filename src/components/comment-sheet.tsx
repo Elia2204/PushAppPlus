@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/sheet";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { useDatabase, useRtdbValue, useMemoFirebase, pushRtdbNonBlocking, setRtdbNonBlocking } from '@/firebase';
+import { useDatabase, useRtdbValue, useMemoFirebase, push, set } from '@/firebase';
 import { useUser } from '@/firebase/auth/use-user';
 import { ref, serverTimestamp } from 'firebase/database';
 import type { Activity, Comment } from '@/lib/types';
@@ -19,7 +19,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { it } from 'date-fns/locale';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
-import { Send } from 'lucide-react';
+import { Send, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from './ui/skeleton';
 
@@ -82,7 +82,7 @@ export function CommentSheet({ open, onOpenChange, activityId }: { open: boolean
     : [];
 
 
-  const handleAddComment = () => {
+  const handleAddComment = async () => {
     if (!newComment.trim() || !user || !db || !commentsRef) return;
     setIsSubmitting(true);
 
@@ -94,17 +94,17 @@ export function CommentSheet({ open, onOpenChange, activityId }: { open: boolean
         createdAt: serverTimestamp(),
     };
     
-    const newCommentRef = pushRtdbNonBlocking(commentsRef, {});
-    if (newCommentRef) {
-        const fullCommentData = {...commentData, id: newCommentRef.key};
-        setRtdbNonBlocking(newCommentRef, fullCommentData);
+    try {
+        const newCommentRef = push(commentsRef);
+        await set(newCommentRef, {...commentData, id: newCommentRef.key });
         setNewComment("");
-        toast({ title: "Commento aggiunto!" });
-    } else {
+        // No toast needed, the comment will appear
+    } catch (error) {
+        console.error("Error adding comment:", error);
         toast({ variant: 'destructive', title: "Errore", description: "Impossibile aggiungere il commento."})
+    } finally {
+        setIsSubmitting(false);
     }
-
-    setIsSubmitting(false);
   };
 
   return (
@@ -153,7 +153,7 @@ export function CommentSheet({ open, onOpenChange, activityId }: { open: boolean
                     onClick={handleAddComment}
                     disabled={!newComment.trim() || isSubmitting}
                 >
-                    <Send className="h-4 w-4" />
+                    {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                 </Button>
             </div>
         </SheetFooter>
