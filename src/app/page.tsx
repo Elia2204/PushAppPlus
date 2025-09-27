@@ -5,19 +5,41 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ResponseView from "@/components/response-view";
 import Leaderboard from "@/components/leaderboard";
 import { useUser } from "@/firebase/auth/use-user";
-import { useEffect } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { getAuth, signOut } from "firebase/auth";
 import { Button } from '@/components/ui/button';
-import { LogOut, User as UserIcon, ScrollText } from 'lucide-react';
+import { LogOut, User as UserIcon, ScrollText, Beaker } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import Feed from '@/components/feed';
+import { useDatabase, runTransaction, set, useMemoFirebase, useRtdbValue } from '@/firebase';
+import { ref, serverTimestamp, push } from 'firebase/database';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
+import type { UserProfile } from '@/lib/types';
+import { isToday, isYesterday } from 'date-fns';
 
 export default function Home() {
   const { user, loading: isUserLoading } = useUser();
   const router = useRouter();
   const auth = getAuth();
   const { toast } = useToast();
+  const db = useDatabase();
+  const [isUploading, setIsUploading] = useState(false);
+
+
+  const userDocRef = useMemoFirebase(() => {
+    if (!db || !user?.uid) return null;
+    return ref(db, `users/${user.uid}`);
+  }, [db, user?.uid]);
+  
+  const { data: userData } = useRtdbValue<UserProfile>(userDocRef);
+
+  const hasRespondedToday = useMemo(() => {
+    if (!userData?.lastResponseTimestamp) return false;
+    const lastResponseDate = new Date(userData.lastResponseTimestamp);
+    return isToday(lastResponseDate);
+  }, [userData]);
+
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -35,6 +57,71 @@ export default function Home() {
         title: 'Errore',
         description: 'Impossibile disconnettersi.',
       });
+    }
+  };
+
+  const handleTestSubmit = async () => {
+    if (!userDocRef || !userData || !db) return;
+
+    setIsUploading(true);
+    toast({
+        title: 'Invio test in corso...',
+        description: 'Creazione di un\'attività di test nel feed.',
+    });
+
+    try {
+        const photoUrl = PlaceHolderImages[0]?.imageUrl || 'https://placehold.co/600x800';
+
+        const transactionResult = runTransaction(userDocRef, (currentData: UserProfile | null) => {
+            if (currentData === null) return currentData;
+            const lastResponseDate = currentData.lastResponseTimestamp ? new Date(currentData.lastResponseTimestamp) : null;
+            let newStreak = currentData.streak || 0;
+            if (lastResponseDate && isYesterday(lastResponseDate)) {
+                newStreak = newStreak + 1;
+            } else if (!lastResponseDate || !isToday(lastResponseDate)) {
+                newStreak = 1;
+            }
+            return {
+                ...currentData,
+                lastResponseTimestamp: serverTimestamp(),
+                score: (currentData.score || 0) + 1,
+                streak: newStreak,
+            };
+        });
+
+        const activityCollectionRef = ref(db, 'activities');
+        const newActivityRef = push(activityCollectionRef);
+        
+        const newActivityData = {
+            id: newActivityRef.key,
+            userId: user.uid,
+            userName: userData.name,
+            userAvatar: userData.avatarUrl,
+            action: 'completed' as const,
+            photoUrl: photoUrl,
+            challengeText: `Test Flessioni`,
+            createdAt: serverTimestamp(),
+        };
+
+        const updatePromise = set(newActivityRef, newActivityData);
+
+        await Promise.all([transactionResult, updatePromise]);
+        
+        toast({
+            title: 'Test completato!',
+            description: 'L\'attività di test è stata aggiunta al feed.',
+            duration: 3000,
+        });
+
+    } catch (error) {
+        console.error("Test submit error:", error);
+        toast({
+            variant: 'destructive',
+            title: 'Errore nel test',
+            description: 'Non è stato possibile creare l\'attività di test.',
+        });
+    } finally {
+        setIsUploading(false);
     }
   };
 
@@ -87,6 +174,20 @@ export default function Home() {
           </Tabs>
         </div>
       </main>
+      {!hasRespondedToday && (
+        <footer className="p-4 text-center text-xs text-muted-foreground border-t border-border mt-auto">
+             <Button
+                variant="link"
+                className="text-muted-foreground"
+                onClick={handleTestSubmit}
+                disabled={isUploading}
+            >
+                <Beaker className="mr-2 h-4 w-4" />
+                Test: Completa Sfida con Foto Placeholder
+            </Button>
+          <p className="mt-1">© {new Date().getFullYear()} PushApp. All rights reserved.</p>
+        </footer>
+      )}
     </div>
   );
 }
