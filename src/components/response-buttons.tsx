@@ -51,6 +51,27 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
     }
   }
 
+  const takeReactionPhoto = () => {
+    if (videoRef.current && canvasRef.current) {
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const context = canvas.getContext('2d');
+      if (context) {
+        if (facingMode === 'user') {
+          context.translate(video.videoWidth, 0);
+          context.scale(-1, 1);
+        }
+        context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
+        const dataUrl = canvas.toDataURL('image/jpeg');
+        setReactionPhoto(dataUrl);
+        setPhotoStep('done');
+        setCameraOpen(false); 
+      }
+    }
+  }
+
   const startReactionCountdown = () => {
     if (countdownIntervalRef.current) {
       clearInterval(countdownIntervalRef.current);
@@ -79,9 +100,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         return;
       }
       
-      if (streamRef.current) {
-          streamRef.current.getTracks().forEach(track => track.stop());
-      }
+      cleanupCamera();
 
       setIsInitializingCamera(true);
       setHasCameraPermission(undefined);
@@ -103,6 +122,12 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
           videoRef.current.srcObject = stream;
         }
         setHasCameraPermission(true);
+        
+        // This is the fix: start countdown only when camera is ready and we are in reaction step
+        if (photoStep === 'reaction' && !countdownIntervalRef.current) {
+          startReactionCountdown();
+        }
+
       } catch (error) {
         console.error('Error accessing camera:', error);
         setHasCameraPermission(false);
@@ -125,29 +150,8 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
       }
     }
 
-  }, [cameraOpen, facingMode, toast]);
+  }, [cameraOpen, facingMode, photoStep, toast]);
   
-  const takeReactionPhoto = () => {
-    if (videoRef.current && canvasRef.current) {
-      const video = videoRef.current;
-      const canvas = canvasRef.current;
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      const context = canvas.getContext('2d');
-      if (context) {
-        if (facingMode === 'user') {
-          context.translate(video.videoWidth, 0);
-          context.scale(-1, 1);
-        }
-        context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
-        const dataUrl = canvas.toDataURL('image/jpeg');
-        setReactionPhoto(dataUrl);
-        setPhotoStep('done');
-        setCameraOpen(false); 
-      }
-    }
-  }
-
   const takePhoto = () => {
     if (videoRef.current && canvasRef.current) {
       const video = videoRef.current;
@@ -167,7 +171,6 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
           setMainPhoto(dataUrl);
           setPhotoStep('reaction');
           setFacingMode('user');
-          startReactionCountdown();
         }
       }
     }
@@ -320,6 +323,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
                 className={cn(
                     "h-full w-full object-cover transition-opacity duration-300",
                     isInitializingCamera ? 'opacity-0' : 'opacity-100',
+                    facingMode === 'user' && 'transform -scale-x-100'
                 )}
                 autoPlay 
                 muted 
@@ -378,7 +382,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
       <div className="h-[calc(100svh-10rem)] flex flex-col justify-center items-center text-center p-4">
         <div className="relative w-full max-w-sm rounded-lg mb-4 aspect-[4/3] object-cover border overflow-hidden">
             <img src={mainPhoto} alt="Challenge proof" className="w-full h-full object-cover" />
-            <img src={reactionPhoto} alt="Reaction" className="absolute top-4 left-4 w-1/4 h-1/4 object-cover rounded-md border-2 border-background" />
+            <img src={reactionPhoto} alt="Reaction" className="absolute top-4 left-4 w-1/4 h-1/4 object-cover rounded-md border-2 border-background transform -scale-x-100" />
         </div>
         <p className="mb-6 font-semibold text-lg">Inviare questa foto come prova?</p>
         <div className="grid grid-cols-2 gap-4 w-full max-w-xs">
