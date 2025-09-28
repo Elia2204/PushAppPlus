@@ -198,8 +198,8 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
 
     try {
         const fileName = `${Date.now()}.jpg`;
-        const fullPath = `challenges/${user.uid}/${fileName}`;
-        const fileRef = storageRef(storage, fullPath);
+        const filePath = `challenges/${user.uid}/${fileName}`;
+        const fileRef = storageRef(storage, filePath);
         
         await uploadString(fileRef, mainPhoto, 'data_url');
         
