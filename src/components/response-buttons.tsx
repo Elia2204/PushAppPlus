@@ -66,7 +66,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         const dataUrl = canvas.toDataURL('image/jpeg');
         setReactionPhoto(dataUrl);
         setPhotoStep('done');
-        setCameraOpen(false); 
+        setCameraOpen(false); // Close camera AFTER setting the photo
       }
     }
   }
@@ -148,7 +148,8 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
       }
     }
 
-  }, [cameraOpen, facingMode, photoStep, toast]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cameraOpen, facingMode]);
   
   const takePhoto = () => {
     if (videoRef.current && canvasRef.current) {
