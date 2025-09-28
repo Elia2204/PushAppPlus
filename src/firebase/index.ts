@@ -8,13 +8,11 @@ import { getStorage } from 'firebase/storage';
 import { getDatabase, runTransaction, update, remove, set, push } from 'firebase/database';
 
 export function initializeFirebase() {
-  if (!getApps().length) {
-    // Always initialize with the explicit config for server-side environments
-    const firebaseApp = initializeApp(firebaseConfig);
-    return getSdks(firebaseApp);
+  if (getApps().length) {
+    return getSdks(getApp());
   }
-
-  return getSdks(getApp());
+  const firebaseApp = initializeApp(firebaseConfig);
+  return getSdks(firebaseApp);
 }
 
 export function getSdks(firebaseApp: FirebaseApp) {

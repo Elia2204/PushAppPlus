@@ -199,15 +199,11 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
     try {
         const fileName = `${Date.now()}.jpg`;
         const fullPath = `challenges/${user.uid}/${fileName}`;
-        const proxiedPath = `/api/proxy/v0/b/${storage.app.options.storageBucket}/o/${encodeURIComponent(fullPath)}`;
-        const fileRef = storageRef(storage, proxiedPath);
+        const fileRef = storageRef(storage, fullPath);
         
-        await uploadString(fileRef, mainPhoto, 'data_url', {
-          contentType: 'image/jpeg'
-        });
+        await uploadString(fileRef, mainPhoto, 'data_url');
         
-        const originalFileRef = storageRef(storage, fullPath);
-        const photoUrl = await getDownloadURL(originalFileRef);
+        const photoUrl = await getDownloadURL(fileRef);
 
         const transactionResult = runTransaction(userDocRef, (currentData: UserProfile | null) => {
             if (currentData === null) {
