@@ -1,0 +1,21 @@
+rules_version = '2';
+
+// Learn more at https://firebase.google.com/docs/storage/security/start
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Match any file in the 'challenges' directory
+    match /challenges/{userId}/{allPaths=**} {
+      
+      // Anyone can read images, as they are displayed in the public feed.
+      allow read: if true;
+      
+      // Only an authenticated user can write to their own path.
+      // This prevents users from uploading files on behalf of others.
+      allow write: if request.auth != null && request.auth.uid == userId
+                   // Validate file type: only allow JPEG or PNG images
+                   && request.resource.contentType.matches('image/(jpeg|png)')
+                   // Validate file size: ensure files are less than 5MB
+                   && request.resource.size < 5 * 1024 * 1024;
+    }
+  }
+}
