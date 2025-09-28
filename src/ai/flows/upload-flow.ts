@@ -13,9 +13,6 @@ import { z } from 'genkit';
 import { getStorage, ref, uploadString, getDownloadURL } from 'firebase/storage';
 import { initializeFirebase } from '@/firebase';
 
-// Initialize Firebase services on the server.
-const { storage } = initializeFirebase();
-
 const UploadPhotoInputSchema = z.object({
   imageDataUrl: z
     .string()
@@ -39,6 +36,8 @@ const uploadPhotoFlow = ai.defineFlow(
     outputSchema: UploadPhotoOutputSchema,
   },
   async (input) => {
+    // Initialize Firebase services on the server, inside the flow.
+    const { storage } = initializeFirebase();
     const { imageDataUrl, userId } = input;
 
     // Generate a unique file name.
