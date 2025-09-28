@@ -4,8 +4,9 @@ import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Camera, Check, RefreshCw, Send, X, Loader2, SwitchCamera } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { useDatabase, runTransaction, useMemoFirebase, set } from '@/firebase';
+import { useDatabase, runTransaction, useMemoFirebase, set, useStorage } from '@/firebase';
 import { ref as dbRef, serverTimestamp, push } from 'firebase/database';
+import { ref as storageRef, uploadString, getDownloadURL } from 'firebase/storage';
 import type { User as FirebaseUser } from 'firebase/auth';
 import type { UserProfile } from '@/lib/types';
 import { isToday, isYesterday } from 'date-fns';
@@ -13,8 +14,6 @@ import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import Countdown from './countdown';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
-
 
 const BEREAL_COUNTDOWN_SECONDS = 3;
 
@@ -36,6 +35,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
 
   const { toast } = useToast();
   const db = useDatabase();
+  const storage = useStorage();
 
   const userDocRef = useMemoFirebase(() => {
     if (!db || !user?.uid) return null;
@@ -188,7 +188,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
   }
   
  const uploadAndSubmit = async () => {
-    if (!mainPhoto || !reactionPhoto || !userDocRef || !userData || !db) return;
+    if (!mainPhoto || !reactionPhoto || !userDocRef || !userData || !db || !storage) return;
 
     setIsUploading(true);
     toast({
@@ -197,10 +197,13 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
     });
 
     try {
-        // FALLBACK: Use a placeholder image since server-side upload is failing due to environment permissions.
-        const randomIndex = Math.floor(Math.random() * PlaceHolderImages.length);
-        const photoUrl = PlaceHolderImages[randomIndex]?.imageUrl || 'https://images.unsplash.com/photo-1599058917212-d750089bc07e?q=80&w=2069&auto=format&fit=crop';
-
+        const fileName = `${Date.now()}.jpg`;
+        const filePath = `challenges/${user.uid}/${fileName}`;
+        const fileRef = storageRef(storage, filePath);
+        
+        // We only upload the main photo as proof.
+        const uploadTask = await uploadString(fileRef, mainPhoto, 'data_url');
+        const photoUrl = await getDownloadURL(uploadTask.ref);
 
         // Step 1: Update user profile (streak, score) in a transaction
         const transactionResult = runTransaction(userDocRef, (currentData: UserProfile | null) => {
@@ -235,7 +238,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             userName: userData.name,
             userAvatar: userData.avatarUrl,
             action: 'completed' as const,
-            photoUrl: photoUrl,
+            photoUrl: photoUrl, // Use the real URL from storage
             challengeText: `${pushupCount} Flessioni`,
             createdAt: serverTimestamp(),
         };
@@ -247,7 +250,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         
         toast({
             title: 'Sfida completata!',
-            description: 'La tua attività è stata registrata con successo con una foto di esempio.',
+            description: 'La tua attività è stata registrata con successo.',
             duration: 5000,
         });
         
