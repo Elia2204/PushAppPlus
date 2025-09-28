@@ -2,16 +2,12 @@
 /**
  * @fileOverview A server-side flow for handling image uploads to Firebase Storage.
  * This flow receives a base64-encoded image, uploads it, and returns the public URL.
- *
- * - uploadPhoto - The main function to handle the upload process.
- * - UploadPhotoInput - The input type for the uploadPhoto function.
- * - UploadPhotoOutput - The return type for the uploadPhoto function.
+ * It uses the Firebase Storage REST API directly to avoid client-side SDK issues on the server.
  */
 
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
-import { getStorage, ref, uploadString, getDownloadURL } from 'firebase/storage';
-import { initializeFirebase } from '@/firebase';
+import { firebaseConfig } from '@/firebase/config';
 
 const UploadPhotoInputSchema = z.object({
   imageDataUrl: z
@@ -28,6 +24,30 @@ const UploadPhotoOutputSchema = z.object({
 });
 export type UploadPhotoOutput = z.infer<typeof UploadPhotoOutputSchema>;
 
+// This is a simplified way to get an access token on Google Cloud infrastructure.
+// In a real production environment, you would use a more robust library like 'google-auth-library'.
+async function getAccessToken() {
+  try {
+    const metadataUrl = 'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token';
+    const response = await fetch(metadataUrl, {
+      headers: {
+        'Metadata-Flavor': 'Google',
+      },
+    });
+    if (!response.ok) {
+        throw new Error(`Failed to fetch access token, status: ${response.status}`);
+    }
+    const tokenData = await response.json();
+    return tokenData.access_token;
+  } catch (error) {
+    console.error("Could not fetch access token from metadata server. This will likely fail outside of a Google Cloud environment.", error);
+    // This is a fallback for local testing, but it's not secure and won't work without authentication.
+    // For local dev, you'd typically use `gcloud auth application-default print-access-token`
+    return null;
+  }
+}
+
+
 // Define the Genkit flow for uploading a photo.
 const uploadPhotoFlow = ai.defineFlow(
   {
@@ -36,28 +56,63 @@ const uploadPhotoFlow = ai.defineFlow(
     outputSchema: UploadPhotoOutputSchema,
   },
   async (input) => {
-    // Initialize Firebase services on the server, inside the flow.
-    const { storage } = initializeFirebase();
     const { imageDataUrl, userId } = input;
+    
+    // Extract mime type and base64 data
+    const match = imageDataUrl.match(/^data:(image\/\w+);base64,(.*)$/);
+    if (!match) {
+      throw new Error('Invalid image data URL format.');
+    }
+    const [, mimeType, base64Data] = match;
 
-    // Generate a unique file name.
     const fileName = `${new Date().toISOString()}.jpg`;
     const filePath = `challenges/${userId}/${fileName}`;
-    const fileRef = ref(storage, filePath);
+    const bucket = firebaseConfig.storageBucket;
+    
+    // Construct the Firebase Storage REST API URL
+    const uploadUrl = `https://firebasestorage.googleapis.com/v0/b/${bucket}/o?name=${encodeURIComponent(filePath)}`;
 
     try {
-      // Upload the image data URL to Firebase Storage.
-      const uploadResult = await uploadString(fileRef, imageDataUrl, 'data_url');
+      const imageBuffer = Buffer.from(base64Data, 'base64');
       
-      // Get the public download URL for the uploaded file.
-      const downloadUrl = await getDownloadURL(uploadResult.ref);
+      const accessToken = await getAccessToken();
+      
+      const headers: HeadersInit = {
+        'Content-Type': mimeType,
+        'Content-Length': imageBuffer.length.toString(),
+      };
+
+      if (accessToken) {
+        headers['Authorization'] = `Bearer ${accessToken}`;
+      } else {
+        // If no access token, the request will likely fail with a 401 Unauthorized error unless the bucket is public.
+        // This is expected when running locally without gcloud auth configured.
+        console.warn("No access token found. The storage upload will likely fail due to lack of permissions.");
+      }
+
+      const response = await fetch(uploadUrl, {
+        method: 'POST',
+        headers,
+        body: imageBuffer,
+      });
+
+      if (!response.ok) {
+        const errorBody = await response.text();
+        console.error('Firebase Storage upload failed:', response.status, errorBody);
+        throw new Error(`Firebase Storage upload failed with status: ${response.status}`);
+      }
+
+      const metadata = await response.json();
+      
+      // Construct the public download URL.
+      // Note: This requires the storage rules to allow public reads.
+      const downloadUrl = `https://firebasestorage.googleapis.com/v0/b/${bucket}/o/${encodeURIComponent(metadata.name)}?alt=media&token=${metadata.downloadTokens}`;
 
       return {
         downloadUrl,
       };
     } catch (error) {
       console.error('Error uploading to Firebase Storage:', error);
-      // In a real app, you might want more sophisticated error handling.
       throw new Error('Failed to upload image to storage.');
     }
   }
