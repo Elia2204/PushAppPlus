@@ -198,16 +198,14 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
 
     try {
         const fileName = `${Date.now()}.jpg`;
-        // This is the crucial change: construct the path to use the proxy
         const fullPath = `challenges/${user.uid}/${fileName}`;
         const proxiedPath = `/api/proxy/v0/b/${storage.app.options.storageBucket}/o/${encodeURIComponent(fullPath)}`;
         const fileRef = storageRef(storage, proxiedPath);
         
-        const uploadTask = await uploadString(fileRef, mainPhoto, 'data_url', {
+        await uploadString(fileRef, mainPhoto, 'data_url', {
           contentType: 'image/jpeg'
         });
         
-        // To get the actual download URL, we need a reference to the *original* path, not the proxied one.
         const originalFileRef = storageRef(storage, fullPath);
         const photoUrl = await getDownloadURL(originalFileRef);
 
