@@ -1,0 +1,8 @@
+[
+  {
+    "origin": ["https://studio--studio-3702576647-69712.us-central1.hosted.app", "http://localhost:XXXX"],
+    "method": ["GET", "PUT", "POST", "DELETE", "HEAD"],
+    "responseHeader": ["*"],
+    "maxAgeSeconds": 3600
+  }
+]
