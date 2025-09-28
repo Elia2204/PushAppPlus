@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Camera, Check, RefreshCw, Send, X, Loader2, SwitchCamera } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { useDatabase, runTransaction, useMemoFirebase, set } from '@/firebase';
+import { useDatabase, runTransaction, useMemoFirebase, set, update } from '@/firebase';
 import { ref, serverTimestamp, push } from 'firebase/database';
 import type { User as FirebaseUser } from 'firebase/auth';
 import type { UserProfile } from '@/lib/types';
@@ -281,6 +281,17 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
     });
   };
 
+  const handleReset = () => {
+    if (!userDocRef) return;
+    // Set timestamp to null to allow responding again
+    update(userDocRef, { lastResponseTimestamp: null });
+    toast({
+      title: 'Reset completato',
+      description: 'Ora puoi completare nuovamente la sfida di oggi.',
+    });
+  };
+
+
   if (hasRespondedToday) {
      const tomorrow = new Date();
      tomorrow.setHours(24, 0, 0, 0);
@@ -292,6 +303,10 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             Torna domani per la prossima sfida.
           </p>
           <Countdown expiryTimestamp={tomorrow} />
+           <Button variant="ghost" onClick={handleReset} className="mt-6">
+            <RefreshCw className="mr-2 h-4 w-4" />
+            Reset (Test)
+          </Button>
         </div>
       );
   }
