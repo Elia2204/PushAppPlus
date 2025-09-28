@@ -9,11 +9,11 @@ import { ref, serverTimestamp, push } from 'firebase/database';
 import type { User as FirebaseUser } from 'firebase/auth';
 import type { UserProfile } from '@/lib/types';
 import { isToday, isYesterday } from 'date-fns';
-import { getStorage, ref as storageRef, uploadString, getDownloadURL } from 'firebase/storage';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import Countdown from './countdown';
+import { uploadPhoto } from '@/ai/flows/upload-flow';
 
 const BEREAL_COUNTDOWN_SECONDS = 3;
 
@@ -35,7 +35,6 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
 
   const { toast } = useToast();
   const db = useDatabase();
-  const storage = getStorage();
 
   const userDocRef = useMemoFirebase(() => {
     if (!db || !user?.uid) return null;
@@ -123,7 +122,6 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         }
         setHasCameraPermission(true);
         
-        // This is the fix: start countdown only when camera is ready and we are in reaction step
         if (photoStep === 'reaction' && !countdownIntervalRef.current) {
           startReactionCountdown();
         }
@@ -194,14 +192,23 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
     setIsUploading(true);
     toast({
         title: 'Caricamento in corso...',
-        description: 'La tua foto viene caricata, attendi.',
+        description: 'La tua foto viene elaborata, attendi.',
     });
 
     try {
-        const fileRef = storageRef(storage, `challenges/${user.uid}/${new Date().toISOString()}.jpg`);
-        await uploadString(fileRef, mainPhoto, 'data_url');
-        const photoUrl = await getDownloadURL(fileRef);
+        // Step 1: Upload photo via the server-side flow
+        const { downloadUrl } = await uploadPhoto({ 
+            imageDataUrl: mainPhoto,
+            userId: user.uid,
+        });
 
+        if (!downloadUrl) {
+            throw new Error('Upload failed, no download URL returned.');
+        }
+        
+        const photoUrl = downloadUrl;
+
+        // Step 2: Update user profile (streak, score) in a transaction
         const transactionResult = runTransaction(userDocRef, (currentData: UserProfile | null) => {
             if (currentData === null) {
                 return currentData; 
@@ -224,6 +231,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             };
         });
         
+        // Step 3: Create the new activity post in the database
         const activityCollectionRef = ref(db, 'activities');
         const newActivityRef = push(activityCollectionRef);
         
@@ -240,6 +248,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
 
         const updatePromise = set(newActivityRef, newActivityData);
 
+        // Step 4: Wait for all database operations to complete
         await Promise.all([transactionResult, updatePromise]);
         
         toast({
@@ -248,17 +257,18 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             duration: 3000,
         });
         
+        // Step 5: Reset UI state
         setMainPhoto(null);
         setReactionPhoto(null);
         setPhotoStep('main');
         setFacingMode('environment');
 
     } catch (error) {
-        console.error("Upload error:", error);
+        console.error("Submit error:", error);
         toast({
             variant: 'destructive',
-            title: 'Errore di caricamento',
-            description: 'Non è stato possibile caricare la tua foto. Riprova.',
+            title: 'Errore di invio',
+            description: 'Non è stato possibile salvare la tua attività. Riprova.',
         });
     } finally {
         setIsUploading(false);
