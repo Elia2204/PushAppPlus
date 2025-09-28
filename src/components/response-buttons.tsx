@@ -198,14 +198,19 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
 
     try {
         const fileName = `${Date.now()}.jpg`;
-        const filePath = `challenges/${user.uid}/${fileName}`;
-        const fileRef = storageRef(storage, filePath);
+        // This is the crucial change: construct the path to use the proxy
+        const fullPath = `challenges/${user.uid}/${fileName}`;
+        const proxiedPath = `/api/proxy/v0/b/${storage.app.options.storageBucket}/o/${encodeURIComponent(fullPath)}`;
+        const fileRef = storageRef(storage, proxiedPath);
         
-        // We only upload the main photo as proof.
-        const uploadTask = await uploadString(fileRef, mainPhoto, 'data_url');
-        const photoUrl = await getDownloadURL(uploadTask.ref);
+        const uploadTask = await uploadString(fileRef, mainPhoto, 'data_url', {
+          contentType: 'image/jpeg'
+        });
+        
+        // To get the actual download URL, we need a reference to the *original* path, not the proxied one.
+        const originalFileRef = storageRef(storage, fullPath);
+        const photoUrl = await getDownloadURL(originalFileRef);
 
-        // Step 1: Update user profile (streak, score) in a transaction
         const transactionResult = runTransaction(userDocRef, (currentData: UserProfile | null) => {
             if (currentData === null) {
                 return currentData; 
@@ -228,7 +233,6 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             };
         });
         
-        // Step 2: Create the new activity post in the database
         const activityCollectionRef = dbRef(db, 'activities');
         const newActivityRef = push(activityCollectionRef);
         
@@ -238,14 +242,13 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             userName: userData.name,
             userAvatar: userData.avatarUrl,
             action: 'completed' as const,
-            photoUrl: photoUrl, // Use the real URL from storage
+            photoUrl: photoUrl,
             challengeText: `${pushupCount} Flessioni`,
             createdAt: serverTimestamp(),
         };
 
         const updatePromise = set(newActivityRef, newActivityData);
 
-        // Step 3: Wait for all database operations to complete
         await Promise.all([transactionResult, updatePromise]);
         
         toast({
@@ -254,7 +257,6 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             duration: 5000,
         });
         
-        // Step 4: Reset UI state
         setMainPhoto(null);
         setReactionPhoto(null);
         setPhotoStep('main');
