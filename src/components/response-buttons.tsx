@@ -13,6 +13,7 @@ import { getStorage, ref as storageRef, uploadString, getDownloadURL } from 'fir
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import Countdown from './countdown';
 
 const BEREAL_COUNTDOWN_SECONDS = 3;
 
@@ -281,13 +282,16 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
   };
 
   if (hasRespondedToday) {
+     const tomorrow = new Date();
+     tomorrow.setHours(24, 0, 0, 0);
+
      return (
         <div className="h-[calc(100svh-10rem)] flex flex-col justify-center items-center text-center p-4 animate-scale-in">
           <h3 className="text-2xl font-bold text-foreground">Ben fatto!</h3>
           <p className="text-muted-foreground mt-2 mb-4">
             Torna domani per la prossima sfida.
           </p>
-          <Countdown />
+          <Countdown expiryTimestamp={tomorrow} />
         </div>
       );
   }
@@ -406,33 +410,4 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
        </div>
     </div>
   );
-}
-
-function Countdown() {
-  const [timeLeft, setTimeLeft] = useState('');
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      const now = new Date();
-      const midnight = new Date();
-      midnight.setHours(24, 0, 0, 0);
-      const diff = midnight.getTime() - now.getTime();
-
-      const hours = Math.floor(diff / (1000 * 60 * 60));
-      const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-      const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-
-      setTimeLeft(`${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`);
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, []);
-
-  return (
-    <Card className="py-2 px-4 inline-block bg-muted">
-      <p className="text-xl font-mono font-semibold text-center tabular-nums text-foreground">
-        {timeLeft}
-      </p>
-    </Card>
-  )
 }
