@@ -184,7 +184,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
     setFacingMode(prev => (prev === 'user' ? 'environment' : 'user'));
   }
   
- const uploadAndSubmit = async () => {
+  const uploadAndSubmit = async () => {
     if (!mainPhoto || !reactionPhoto || !userDocRef || !userData || !db || !storage) return;
 
     setIsUploading(true);
@@ -195,15 +195,12 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
 
     try {
         const fileName = `${Date.now()}.jpg`;
-        // Clean, standard path for Firebase Storage
         const filePath = `challenges/${user.uid}/${fileName}`;
         const fileRef = storageRef(storage, filePath);
         
-        // Upload the main photo using the standard SDK method
         const uploadTask = await uploadString(fileRef, mainPhoto, 'data_url');
         const photoUrl = await getDownloadURL(uploadTask.ref);
 
-        // Once uploaded, proceed with database updates
         const transactionResult = runTransaction(userDocRef, (currentData: UserProfile | null) => {
             if (currentData === null) {
                 return currentData; 
@@ -232,7 +229,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             userName: userData.name,
             userAvatar: userData.avatarUrl,
             action: 'completed' as const,
-            photoUrl: photoUrl, // The public URL from storage
+            photoUrl: photoUrl,
             challengeText: `${pushupCount} Flessioni`,
             createdAt: serverTimestamp(),
         };
@@ -247,7 +244,6 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             duration: 5000,
         });
         
-        // Reset state after successful submission
         setMainPhoto(null);
         setReactionPhoto(null);
         setPhotoStep('main');
@@ -325,7 +321,6 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
                 className={cn(
                     "h-full w-full object-cover transition-opacity duration-300",
                     isInitializingCamera ? 'opacity-0' : 'opacity-100',
-                    // Correctly flip the video feed for the front camera
                     facingMode === 'user' && 'transform -scale-x-100'
                 )}
                 autoPlay 
