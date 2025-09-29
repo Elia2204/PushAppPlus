@@ -67,7 +67,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         const dataUrl = canvas.toDataURL('image/jpeg');
         setReactionPhoto(dataUrl);
         setPhotoStep('done');
-        setCameraOpen(false);
+        setCameraOpen(false); // Close camera UI after final photo
       }
     }
   }
@@ -159,17 +159,14 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
       canvas.height = video.videoHeight;
       const context = canvas.getContext('2d');
       if (context) {
-        if (facingMode === 'user') {
-          context.translate(video.videoWidth, 0);
-          context.scale(-1, 1);
-        }
+        // No flip needed for main photo
         context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
         const dataUrl = canvas.toDataURL('image/jpeg');
         
         if (photoStep === 'main') {
           setMainPhoto(dataUrl);
           setPhotoStep('reaction');
-          setFacingMode('user');
+          setFacingMode('user'); // Switch to front camera for the reaction
         }
       }
     }
@@ -198,27 +195,26 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
 
     try {
         const fileName = `${Date.now()}.jpg`;
+        // Clean, standard path for Firebase Storage
         const filePath = `challenges/${user.uid}/${fileName}`;
         const fileRef = storageRef(storage, filePath);
         
-        await uploadString(fileRef, mainPhoto, 'data_url');
-        
-        const photoUrl = await getDownloadURL(fileRef);
+        // Upload the main photo using the standard SDK method
+        const uploadTask = await uploadString(fileRef, mainPhoto, 'data_url');
+        const photoUrl = await getDownloadURL(uploadTask.ref);
 
+        // Once uploaded, proceed with database updates
         const transactionResult = runTransaction(userDocRef, (currentData: UserProfile | null) => {
             if (currentData === null) {
                 return currentData; 
             }
-
             const lastResponseDate = currentData.lastResponseTimestamp ? new Date(currentData.lastResponseTimestamp) : null;
             let newStreak = currentData.streak || 0;
-
             if (lastResponseDate && isYesterday(lastResponseDate)) {
                 newStreak = newStreak + 1;
             } else if (!lastResponseDate || !isToday(lastResponseDate)) {
                 newStreak = 1; 
             }
-
             return {
                 ...currentData,
                 lastResponseTimestamp: serverTimestamp(),
@@ -236,7 +232,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             userName: userData.name,
             userAvatar: userData.avatarUrl,
             action: 'completed' as const,
-            photoUrl: photoUrl,
+            photoUrl: photoUrl, // The public URL from storage
             challengeText: `${pushupCount} Flessioni`,
             createdAt: serverTimestamp(),
         };
@@ -251,6 +247,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
             duration: 5000,
         });
         
+        // Reset state after successful submission
         setMainPhoto(null);
         setReactionPhoto(null);
         setPhotoStep('main');
@@ -261,7 +258,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
         toast({
             variant: 'destructive',
             title: 'Errore di invio',
-            description: 'Non è stato possibile salvare la tua attività. Riprova.',
+            description: 'Non è stato possibile salvare la tua attività. Controlla le regole di Storage in Firebase e riprova.',
         });
     } finally {
         setIsUploading(false);
@@ -328,6 +325,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
                 className={cn(
                     "h-full w-full object-cover transition-opacity duration-300",
                     isInitializingCamera ? 'opacity-0' : 'opacity-100',
+                    // Correctly flip the video feed for the front camera
                     facingMode === 'user' && 'transform -scale-x-100'
                 )}
                 autoPlay 
