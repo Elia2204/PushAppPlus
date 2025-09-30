@@ -8,30 +8,44 @@ import { getStorage } from 'firebase/storage';
 
 const FIRESTORE_DATABASE_ID = 'data0ne';
 
-export function initializeFirebase() {
-  if (getApps().length) {
-    return getSdks(getApp());
-  }
-  const firebaseApp = initializeApp(firebaseConfig);
-  return getSdks(firebaseApp);
+let firebaseApp: FirebaseApp;
+if (getApps().length) {
+    firebaseApp = getApp();
+} else {
+    firebaseApp = initializeApp(firebaseConfig);
 }
 
-export function getSdks(firebaseApp: FirebaseApp) {
-  return {
-    firebaseApp,
-    auth: getAuth(firebaseApp),
-    firestore: getFirestore(firebaseApp, FIRESTORE_DATABASE_ID),
-    storage: getStorage(firebaseApp),
-  };
-}
+const auth = getAuth(firebaseApp);
+const firestore = getFirestore(firebaseApp, FIRESTORE_DATABASE_ID);
+const storage = getStorage(firebaseApp);
+
+export { 
+    firebaseApp, 
+    auth, 
+    firestore, 
+    storage,
+    collection, 
+    doc, 
+    getDoc, 
+    getDocs, 
+    setDoc, 
+    updateDoc, 
+    deleteDoc, 
+    addDoc, 
+    writeBatch, 
+    runTransaction, 
+    query, 
+    where, 
+    orderBy, 
+    limit, 
+    serverTimestamp, 
+    increment
+};
 
 export * from './provider';
 export * from './client-provider';
 export * from './firestore/use-firestore-query';
 export * from './firestore/use-firestore-document';
-export * from './non-blocking-updates';
-export * from './non-blocking-login';
 export * from './errors';
 export * from './error-emitter';
 export * from './auth/use-user';
-export { collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, writeBatch, runTransaction, query, where, orderBy, limit, serverTimestamp, increment };
