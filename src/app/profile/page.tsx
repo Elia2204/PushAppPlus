@@ -46,8 +46,23 @@ const profileSchema = z.object({
   name: z.string().min(2, { message: 'Il nome deve contenere almeno 2 caratteri.' }).max(30, { message: 'Il nome non può superare i 30 caratteri.' }),
 });
 
-const AVATAR_COUNT = 15;
-const avatars = Array.from({ length: AVATAR_COUNT }, (_, i) => `https://i.pravatar.cc/150?u=person${i}`);
+const avatars = [
+    { id: 'dom', url: 'https://picsum.photos/seed/dom/150/150', hint: 'tough guy' },
+    { id: 'brian', url: 'https://picsum.photos/seed/brian/150/150', hint: 'blonde man' },
+    { id: 'letty', url: 'https://picsum.photos/seed/letty/150/150', hint: 'tough woman' },
+    { id: 'mcqueen', url: 'https://picsum.photos/seed/mcqueen/150/150', hint: 'red car' },
+    { id: 'mater', url: 'https://picsum.photos/seed/mater/150/150', hint: 'tow truck' },
+    { id: 'sally', url: 'https://picsum.photos/seed/sally/150/150', hint: 'blue car' },
+    { id: 'iron-man', url: 'https://picsum.photos/seed/iron-man/150/150', hint: 'iron suit' },
+    { id: 'captain-america', url: 'https://picsum.photos/seed/captain-america/150/150', hint: 'hero shield' },
+    { id: 'black-widow', url: 'https://picsum.photos/seed/black-widow/150/150', hint: 'female spy' },
+    { id: 'hulk', url: 'https://picsum.photos/seed/hulk/150/150', hint: 'green monster' },
+    { id: 'hermione', url: 'https://picsum.photos/seed/hermione/150/150', hint: 'girl wizard' },
+    { id: 'neo', url: 'https://picsum.photos/seed/neo/150/150', hint: 'trench coat' },
+    { id: 'furiosa', url: 'https://picsum.photos/seed/furiosa/150/150', hint: 'warrior woman' },
+    { id: 'john-wick', url: 'https://picsum.photos/seed/john-wick/150/150', hint: 'man suit' },
+    { id: 'wonder-woman', url: 'https://picsum.photos/seed/wonder-woman/150/150', hint: 'female superhero' },
+];
 
 function UserActivityFeed({ userId }: { userId: string }) {
     const db = useDatabase();
@@ -358,9 +373,9 @@ export default function ProfilePage() {
                 </DialogHeader>
                 <div className="grid grid-cols-4 gap-4 py-4">
                 {avatars.map((avatar) => (
-                    <Avatar key={avatar} className="h-16 w-16 cursor-pointer hover:ring-2 ring-primary" onClick={() => handleAvatarSelect(avatar)}>
-                    <AvatarImage src={avatar} />
-                    <AvatarFallback>{`A`}</AvatarFallback>
+                    <Avatar key={avatar.id} className="h-16 w-16 cursor-pointer hover:ring-2 ring-primary" onClick={() => handleAvatarSelect(avatar.url)}>
+                      <AvatarImage src={avatar.url} data-ai-hint={avatar.hint} />
+                      <AvatarFallback>{avatar.id.charAt(0).toUpperCase()}</AvatarFallback>
                     </Avatar>
                 ))}
                 </div>
@@ -480,6 +495,8 @@ export default function ProfilePage() {
     </div>
   );
 }
+
+    
 
     
 
