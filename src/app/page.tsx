@@ -17,7 +17,7 @@ import type { UserProfile } from '@/lib/types';
 import MotivationalTicker from '@/components/motivational-ticker';
 import ActivitySelector from '@/components/activity-selector';
 import ChallengeView from '@/components/challenge-view';
-import { areSameDay } from 'date-fns';
+import { isSameDay } from 'date-fns';
 
 export default function Home() {
   const { user, loading: isUserLoading } = useUser();
@@ -54,7 +54,7 @@ export default function Home() {
   const isLoading = isUserLoading || isProfileLoading;
   
   const hasRespondedToday = userData?.lastResponseTimestamp 
-    ? areSameDay(new Date(userData.lastResponseTimestamp), new Date()) 
+    ? isSameDay(new Date(userData.lastResponseTimestamp), new Date()) 
     : false;
 
   if (isLoading || !user) {
