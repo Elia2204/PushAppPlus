@@ -17,6 +17,7 @@ import { ref, serverTimestamp, push } from 'firebase/database';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import type { UserProfile } from '@/lib/types';
 import { isToday, isYesterday } from 'date-fns';
+import MotivationalTicker from '@/components/motivational-ticker';
 
 export default function Home() {
   const { user, loading: isUserLoading } = useUser();
@@ -188,6 +189,7 @@ export default function Home() {
           <p className="mt-1">© {new Date().getFullYear()} PushApp. All rights reserved.</p>
         </footer>
       )}
+       <MotivationalTicker />
     </div>
   );
 }

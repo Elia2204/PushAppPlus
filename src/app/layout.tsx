@@ -2,7 +2,6 @@ import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
 import { FirebaseClientProvider } from '@/firebase/client-provider';
-import MotivationalTicker from '@/components/motivational-ticker';
 
 export const metadata: Metadata = {
   title: 'PushApp',
@@ -26,7 +25,6 @@ export default function RootLayout({
           {children}
         </FirebaseClientProvider>
         <Toaster />
-        <MotivationalTicker />
       </body>
     </html>
   );
