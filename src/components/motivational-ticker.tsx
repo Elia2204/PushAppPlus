@@ -11,25 +11,24 @@ const motivationalPhrases = [
   "Cadi sette volte, rialzati otto.",
 ];
 
-// We repeat the phrases to create a seamless loop
-const repeatedPhrases = [...motivationalPhrases, ...motivationalPhrases];
-
 export default function MotivationalTicker() {
   return (
-    <div className="fixed bottom-0 left-0 right-0 h-10 bg-primary text-primary-foreground flex items-center overflow-hidden z-20">
-      <div className="whitespace-nowrap animate-marquee">
-        {repeatedPhrases.map((phrase, index) => (
-          <span key={index} className="mx-8 text-sm font-medium">
-            {phrase}
-          </span>
-        ))}
-      </div>
-      <div className="absolute top-0 left-0 whitespace-nowrap animate-marquee" style={{ animationDelay: '15s' }}>
-        {repeatedPhrases.map((phrase, index) => (
-          <span key={index} className="mx-8 text-sm font-medium">
-            {phrase}
-          </span>
-        ))}
+    <div className="fixed bottom-0 left-0 right-0 h-10 bg-primary text-primary-foreground flex items-center overflow-x-hidden z-20">
+      <div className="whitespace-nowrap animate-marquee flex">
+        <div className="flex">
+            {motivationalPhrases.map((phrase, index) => (
+            <span key={`p1-${index}`} className="mx-8 text-sm font-medium">
+                {phrase}
+            </span>
+            ))}
+        </div>
+        <div className="flex">
+            {motivationalPhrases.map((phrase, index) => (
+            <span key={`p2-${index}`} className="mx-8 text-sm font-medium">
+                {phrase}
+            </span>
+            ))}
+        </div>
       </div>
     </div>
   );
