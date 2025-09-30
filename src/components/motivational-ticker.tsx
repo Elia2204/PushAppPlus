@@ -13,7 +13,7 @@ const motivationalPhrases = [
 
 export default function MotivationalTicker() {
   return (
-    <div className="fixed bottom-0 left-0 right-0 h-10 bg-primary text-primary-foreground flex items-center overflow-x-hidden z-20">
+    <div className="fixed bottom-0 left-0 right-0 h-10 bg-black text-white flex items-center overflow-x-hidden z-20">
       <div className="whitespace-nowrap animate-marquee flex">
         <div className="flex">
             {motivationalPhrases.map((phrase, index) => (
