@@ -8,9 +8,9 @@ export type UserProfile = {
   avatarUrl: string;
   score: number;
   streak: number;
-  lastResponseTimestamp?: number;
   activity?: ActivityChoice;
   league?: League;
+  lastResponseTimestamp?: number;
 };
 
 export type Comment = {

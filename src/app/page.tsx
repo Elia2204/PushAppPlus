@@ -60,13 +60,14 @@ export default function Home() {
       </div>
     );
   }
-
-  // If user data is loaded and they haven't selected an activity, show the selector
-  if (userData && !userData.activity) {
+  
+  // After loading, if we still don't have user data or an activity, show the selector.
+  // This handles brand new users.
+  if (!userData || !userData.activity) {
     return <ActivitySelector user={user} />;
   }
 
-  // If user has selected an activity, show the main dashboard
+  // If user data exists and they have an activity, show the main dashboard.
   if (userData && userData.activity) {
      return <ChallengeView user={user} userData={userData} hasRespondedToday={hasRespondedToday} />;
   }
