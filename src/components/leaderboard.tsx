@@ -79,7 +79,7 @@ export default function Leaderboard() {
                 <TableCell className="text-right">
                   <div className="flex items-center justify-end gap-1 text-orange-500">
                     <Flame className="h-4 w-4" />
-                    <span className="font-semibold">{user.streak || 0}</span>
+                    <span className="font-semibold text-orange-500">{user.streak || 0}</span>
                   </div>
                 </TableCell>
              </TableRow>

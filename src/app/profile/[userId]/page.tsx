@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useUser } from '@/firebase/auth/use-user';
 import type { UserProfile, Activity } from '@/lib/types';
 import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Flame } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import Image from 'next/image';
 import { useDatabase, useRtdbValue, useRtdbList, useMemoFirebase } from '@/firebase';
@@ -134,8 +134,11 @@ export default function UserProfilePage({ params: { userId } }: { params: { user
                     <span className="text-xs">Punti</span>
                 </div>
                 <div className="flex flex-col items-center gap-1">
-                    <span className="font-bold text-lg text-foreground">{userProfile?.streak || 0}</span>
-                    <span className="text-xs">Streak</span>
+                    <div className="flex items-center justify-end gap-1 text-orange-500">
+                        <Flame className="h-5 w-5" />
+                        <span className="font-bold text-lg text-foreground">{userProfile?.streak || 0}</span>
+                    </div>
+                    <span className="text-xs text-muted-foreground">Streak</span>
                 </div>
             </div>
         </div>

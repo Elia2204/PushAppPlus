@@ -15,7 +15,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { useToast } from '@/hooks/use-toast';
 import type { UserProfile, Activity, Friendship } from '@/lib/types';
 import Link from 'next/link';
-import { ArrowLeft, Trash2, UserPlus, UserCheck } from 'lucide-react';
+import { ArrowLeft, Trash2, UserPlus, UserCheck, Flame } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   AlertDialog,
@@ -291,8 +291,11 @@ export default function ProfilePage() {
                     <span className="text-xs">Seguiti</span>
                 </div>
                 <div className="flex flex-col items-center gap-1">
-                    <span className="font-bold text-lg text-foreground">{userProfile?.streak || 0}</span>
-                    <span className="text-xs">Streak</span>
+                     <div className="flex items-center justify-end gap-1 text-orange-500">
+                        <Flame className="h-5 w-5" />
+                        <span className="font-bold text-lg text-foreground">{userProfile?.streak || 0}</span>
+                    </div>
+                    <span className="text-xs text-muted-foreground">Streak</span>
                 </div>
             </div>
         </div>
