@@ -4,21 +4,14 @@ import { useState } from 'react';
 import type { User as FirebaseUser } from 'firebase/auth';
 import type { UserProfile } from '@/lib/types';
 import { Button } from '@/components/ui/button';
-import { LogOut, User as UserIcon, Settings, ChevronLeft, Shield } from 'lucide-react';
+import { LogOut, User as UserIcon } from 'lucide-react';
 import { getAuth, signOut } from "firebase/auth";
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { getDailyChallenge } from '@/lib/challenges';
 import { Card, CardContent } from '@/components/ui/card';
 import CameraView from './camera-view';
-
-const leagueColors: { [key: string]: string } = {
-  Bronze: 'text-amber-700',
-  Silver: 'text-slate-400',
-  Gold: 'text-amber-400',
-  Platinum: 'text-cyan-400',
-  Diamond: 'text-violet-400',
-};
+import LeagueProgressView from './leagues/league-progress-view';
 
 export default function ChallengeView({ user, userData, hasRespondedToday }: { user: FirebaseUser; userData: UserProfile; hasRespondedToday: boolean }) {
   const [isCameraOpen, setCameraOpen] = useState(false);
@@ -61,14 +54,9 @@ export default function ChallengeView({ user, userData, hasRespondedToday }: { u
 
       <main className="flex-1 flex flex-col items-center justify-center w-full px-4 pt-16 text-center">
         
-        <div className="mb-8">
-            <p className="text-muted-foreground font-medium">La tua lega attuale</p>
-            <h2 className={`text-4xl font-bold ${leagueColors[userData.league!] || 'text-foreground'}`}>
-                {userData.league}
-            </h2>
-        </div>
+        <LeagueProgressView currentLeague={userData.league!} currentScore={userData.score} />
 
-        <Card className="w-full max-w-md mb-8">
+        <Card className="w-full max-w-md my-8">
             <CardContent className="p-6">
                  {hasRespondedToday ? (
                      <>
