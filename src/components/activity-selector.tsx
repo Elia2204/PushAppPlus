@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore } from '@/firebase';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, setDoc } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import type { ActivityChoice } from '@/lib/types';
 import { Bike, Footprints, Dumbbell, MountainSnow, Loader2 } from 'lucide-react';
@@ -50,7 +50,8 @@ export default function ActivitySelector({ user }: ActivitySelectorProps) {
         activity: selectedActivity,
         league: 'Bronze',
       };
-      await updateDoc(userDocRef, initialUserData);
+      // Use setDoc with merge: true to create or update the document without overwriting existing fields.
+      await setDoc(userDocRef, initialUserData, { merge: true });
       
       toast({
         title: 'Benvenuto!',
