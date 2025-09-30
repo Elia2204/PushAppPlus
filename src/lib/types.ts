@@ -27,7 +27,7 @@ export type Activity = {
   userId: string;
   userName: string;
   userAvatar: string;
-action: 'completed' | 'skipped';
+  action: 'completed' | 'skipped';
   photoUrl?: string; // Optional, only for 'completed'
   challengeText: string;
   createdAt: number;
@@ -38,3 +38,5 @@ action: 'completed' | 'skipped';
 export type Friendship = {
   [key: string]: boolean;
 };
+
+    

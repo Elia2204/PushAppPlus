@@ -15,7 +15,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { useToast } from '@/hooks/use-toast';
 import type { UserProfile, Activity, Friendship, ActivityChoice } from '@/lib/types';
 import Link from 'next/link';
-import { ArrowLeft, Trash2, UserPlus, UserCheck, Flame } from 'lucide-react';
+import { ArrowLeft, Trash2, UserPlus, UserCheck, Flame, ChevronsRight, Loader2 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   AlertDialog,
@@ -44,7 +44,6 @@ const activities: ActivityChoice[] = ['Ciclismo', 'Corsa', 'Flessioni', 'Sci'];
 
 const profileSchema = z.object({
   name: z.string().min(2, { message: 'Il nome deve contenere almeno 2 caratteri.' }).max(30, { message: 'Il nome non può superare i 30 caratteri.' }),
-  activity: z.enum(activities, { required_error: 'Devi selezionare un\'attività.' }),
 });
 
 const AVATAR_COUNT = 15;
@@ -154,6 +153,88 @@ function UsersList() {
     );
 }
 
+function ChangeActivityDialog({ userDocRef, currentActivity }: { userDocRef: any, currentActivity: ActivityChoice }) {
+    const [isOpen, setIsOpen] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [selectedActivity, setSelectedActivity] = useState<ActivityChoice>(currentActivity);
+    const { toast } = useToast();
+
+    const handleChangeActivity = () => {
+        if (!userDocRef) return;
+        setIsSubmitting(true);
+        updateRtdbNonBlocking(userDocRef, { 
+            activity: selectedActivity,
+            score: 0,
+            streak: 0,
+        }).then(() => {
+            toast({
+                title: 'Attività Cambiata e Progressi Azzerati',
+                description: `La tua nuova attività è ${selectedActivity}. Ricomincia la tua scalata!`,
+            });
+            setIsOpen(false);
+        }).catch(error => {
+            toast({ variant: "destructive", title: 'Errore', description: 'Impossibile cambiare attività.' });
+        }).finally(() => {
+            setIsSubmitting(false);
+        });
+    }
+
+    return (
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            <DialogTrigger asChild>
+                <Button variant="outline" className="w-full">Cambia Attività</Button>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Cambia la tua Attività Principale</DialogTitle>
+                    <DialogDescription>
+                        Scegli una nuova attività. Attenzione: questa azione azzererà il tuo punteggio e la tua streak attuali.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="py-4">
+                    <Select onValueChange={(val: ActivityChoice) => setSelectedActivity(val)} defaultValue={selectedActivity}>
+                        <SelectTrigger>
+                            <SelectValue placeholder="Seleziona la tua sfida" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {activities.map(activity => (
+                                <SelectItem key={activity} value={activity} disabled={activity === currentActivity}>
+                                    {activity}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                        <Button 
+                            variant="destructive" 
+                            disabled={selectedActivity === currentActivity || isSubmitting}
+                        >
+                            {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ChevronsRight className="mr-2 h-4 w-4" />}
+                            Conferma e Resetta Progressi
+                        </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>Sei assolutamente sicuro?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                                Questa azione è irreversibile. Il tuo punteggio e la tua streak verranno azzerati per iniziare la nuova sfida.
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel>Annulla</AlertDialogCancel>
+                            <AlertDialogAction onClick={handleChangeActivity}>
+                                Sì, cambia e resetta
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
 export default function ProfilePage() {
   const { user, loading: isUserLoading } = useUser();
   const router = useRouter();
@@ -185,7 +266,6 @@ export default function ProfilePage() {
     resolver: zodResolver(profileSchema),
     defaultValues: {
       name: '',
-      activity: 'Flessioni',
     },
   });
 
@@ -197,26 +277,10 @@ export default function ProfilePage() {
 
   useEffect(() => {
     if (userProfile) {
-      form.reset({ name: userProfile.name, activity: userProfile.activity || 'Flessioni' });
+      form.reset({ name: userProfile.name });
     }
   }, [userProfile, form]);
   
-  useEffect(() => {
-    const subscription = form.watch((value, { name, type }) => {
-        if (type === 'change' && (name === 'activity')) {
-            if (!userDocRef) return;
-            const newActivity = value.activity;
-            if (newActivity && newActivity !== userProfile?.activity) {
-                updateRtdbNonBlocking(userDocRef, { activity: newActivity });
-                toast({
-                    title: 'Attività aggiornata',
-                    description: `La tua nuova attività è ${newActivity}.`,
-                });
-            }
-        }
-    });
-    return () => subscription.unsubscribe();
-  }, [form, userDocRef, userProfile, toast]);
 
   const onNameSubmit = (data: Pick<z.infer<typeof profileSchema>, 'name'>) => {
     if (!userDocRef || !userProfile) return;
@@ -253,7 +317,7 @@ export default function ProfilePage() {
 
   const isLoading = isUserLoading || isProfileLoading || friendshipsLoading;
   
-  if (isLoading || !user) {
+  if (isLoading || !user || !userProfile) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-background">
         <p className="text-foreground">Caricamento profilo...</p>
@@ -339,28 +403,13 @@ export default function ProfilePage() {
                             <CardTitle className="text-lg">Generale</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4 p-1 pt-2">
-                             <FormField
-                                control={form.control}
-                                name="activity"
-                                render={({ field }) => (
-                                    <FormItem>
-                                    <FormLabel>Attività Principale</FormLabel>
-                                    <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value}>
-                                        <FormControl>
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Seleziona la tua sfida" />
-                                        </SelectTrigger>
-                                        </FormControl>
-                                        <SelectContent>
-                                        {activities.map(activity => (
-                                            <SelectItem key={activity} value={activity}>{activity}</SelectItem>
-                                        ))}
-                                        </SelectContent>
-                                    </Select>
-                                    <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
+                             <FormItem>
+                                <FormLabel>Attività Principale</FormLabel>
+                                <Input value={userProfile?.activity || 'Nessuna'} disabled />
+                                <FormDescription>
+                                    I tuoi progressi sono legati alla tua attività.
+                                </FormDescription>
+                            </FormItem>
                             <FormField
                             control={form.control}
                             name="name"
@@ -379,9 +428,9 @@ export default function ProfilePage() {
                             <Input value={user.email || 'Nessuna email fornita'} disabled />
                             </FormItem>
                         </CardContent>
-                        <CardFooter className="p-1 pt-4">
+                        <CardFooter className="flex-col items-stretch p-1 pt-4 space-y-2">
                             <Button type="submit" className="w-full" disabled={form.formState.isSubmitting || !form.formState.isDirty}>
-                            Salva Nome
+                                Salva Nome
                             </Button>
                         </CardFooter>
                         </form>
@@ -394,7 +443,8 @@ export default function ProfilePage() {
                             Queste azioni sono irreversibili. Procedi con cautela.
                         </CardDescription>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="space-y-2">
+                         <ChangeActivityDialog userDocRef={userDocRef} currentActivity={userProfile.activity!} />
                         <AlertDialog>
                             <AlertDialogTrigger asChild>
                                 <Button variant="destructive" className="w-full">
@@ -407,7 +457,7 @@ export default function ProfilePage() {
                                 <AlertDialogTitle>Sei assolutamente sicuro?</AlertDialogTitle>
                                 <AlertDialogDescription>
                                     Questa azione non può essere annullata. Questo azzererà permanentemente
-                                    il tuo punteggio e la tua streak.
+                                    il tuo punteggio e la tua streak, senza cambiare l'attività.
                                 </AlertDialogDescription>
                                 </AlertDialogHeader>
                                 <AlertDialogFooter>
@@ -429,3 +479,5 @@ export default function ProfilePage() {
     </div>
   );
 }
+
+    
