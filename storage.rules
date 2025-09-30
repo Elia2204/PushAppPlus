@@ -1,20 +1,22 @@
 rules_version = '2';
 
+// Regole per Firebase Storage
 service firebase.storage {
+  // Il bucket di storage del tuo progetto
   match /b/{bucket}/o {
-    // Regola generale: nega la lettura e la scrittura a tutti i percorsi per impostazione predefinita.
-    match /{allPaths=**} {
-      allow read, write: if false;
-    }
-
-    // Regola per le immagini delle sfide:
-    // Consenti la lettura a chiunque (per vedere le foto nel feed).
-    // Consenti la scrittura (create, update, delete) solo all'utente autenticato
-    // che sta scrivendo nella propria cartella personale (il cui nome corrisponde al suo UID).
-    // Limita la dimensione del file a un massimo di 5MB.
+  
+    // Rendi tutte le immagini leggibili da chiunque, anche senza login.
+    // Questo è necessario per visualizzare le immagini nel feed pubblico.
     match /challenges/{userId}/{allPaths=**} {
       allow read;
-      allow write: if request.auth != null && request.auth.uid == userId && request.resource.size < 5 * 1024 * 1024;
+      
+      // Permetti la scrittura solo se l'utente è autenticato e sta scrivendo
+      // nella sua cartella personale (il suo UID deve corrispondere a {userId}).
+      allow write: if request.auth != null && request.auth.uid == userId
+                   // Limita la dimensione del file a 5MB
+                   && request.resource.size < 5 * 1024 * 1024
+                   // Assicurati che il file sia un'immagine
+                   && request.resource.contentType.matches('image/.*');
     }
   }
 }
