@@ -1,57 +1,30 @@
-rules_version = '2';
-
-service cloud.firestore {
-  match /databases/{database}/documents {
-  
-    // Funzione helper per verificare se l'utente è il proprietario del documento
-    function isOwner(userId) {
-      return request.auth != null && request.auth.uid == userId;
-    }
-
-    // Regole per la collezione 'users'
-    match /users/{userId} {
-      // Chiunque sia autenticato può leggere i profili utente (per classifiche, profili pubblici)
-      allow read: if request.auth != null;
-      
-      // Solo il proprietario del profilo può scrivere (creare o aggiornare)
-      allow write: if isOwner(userId);
-    }
-    
-    // Regole per la collezione 'activities'
-    match /activities/{activityId} {
-      // Chiunque sia autenticato può leggere le attività (per il feed)
-      allow read: if request.auth != null;
-
-      // Un utente può creare la sua attività o modificare/cancellare solo le proprie
-      allow create: if isOwner(request.resource.data.userId);
-      allow update, delete: if isOwner(resource.data.userId);
-
-      // Regole per la sottocollezione 'likes'
-      match /likes/{userId} {
-        // Un utente può solo mettere/togliere il proprio like
-        allow write: if isOwner(userId);
+{
+  "rules": {
+    "databases/{database}/documents": {
+      // Default deny all access
+      "match /{document=**}": {
+        "allow read, write": false
+      },
+      "match /users/{userId}": {
+        "allow read": true, // Allow anyone to read user profiles (for public profiles, leaderboard)
+        "allow create": "request.auth != null && request.auth.uid == userId",
+        "allow update": "request.auth != null && request.auth.uid == userId"
+      },
+      "match /activities/{activityId}": {
+        "allow read": "request.auth != null",
+        "allow create": "request.auth != null && request.resource.data.userId == request.auth.uid",
+        "allow update": "request.auth != null && resource.data.userId == request.auth.uid"
+      },
+      "match /activities/{activityId}/comments/{commentId}": {
+        "allow read, create": "request.auth != null"
+      },
+      "match /activities/{activityId}/likes/{userId}": {
+        "allow read, write": "request.auth != null && request.auth.uid == userId"
+      },
+      "match /friendships/{userId}/following/{followingId}": {
+        "allow read": "request.auth != null",
+        "allow write": "request.auth != null && request.auth.uid == userId"
       }
-      
-      // Regole per la sottocollezione 'comments'
-      match /comments/{commentId} {
-        // Chiunque sia autenticato può leggere i commenti
-        allow read: if request.auth != null;
-        // Chiunque sia autenticato può creare un commento
-        allow create: if request.auth != null;
-        // Solo il creatore del commento può modificarlo o cancellarlo
-        allow update, delete: if isOwner(resource.data.userId);
-      }
-    }
-
-    // Regole per la collezione 'friendships'
-    match /friendships/{userId}/following/{targetId} {
-       // Un utente può gestire solo la propria lista di "following"
-      allow write: if isOwner(userId);
-    }
-
-    match /friendships/{userId} {
-      // Chiunque sia autenticato può vedere chi segue un utente
-      allow read: if request.auth != null;
     }
   }
 }
