@@ -6,7 +6,6 @@ import {
   onValue,
   off,
   DataSnapshot,
-  DatabaseError,
 } from 'firebase/database';
 
 export type WithId<T> = T & { id: string };
@@ -14,7 +13,7 @@ export type WithId<T> = T & { id: string };
 export interface UseRtdbListResult<T> {
   data: WithId<T>[] | null;
   isLoading: boolean;
-  error: DatabaseError | Error | null;
+  error: Error | null;
 }
 
 export function useRtdbList<T = any>(
@@ -25,7 +24,7 @@ export function useRtdbList<T = any>(
 
   const [data, setData] = useState<StateDataType>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [error, setError] = useState<DatabaseError | Error | null>(null);
+  const [error, setError] = useState<Error | null>(null);
 
   const handleValue = useCallback((snapshot: DataSnapshot) => {
     if (snapshot.exists()) {
@@ -57,9 +56,10 @@ export function useRtdbList<T = any>(
     setIsLoading(false);
   }, []);
 
-  const handleError = useCallback((error: DatabaseError) => {
-    console.error("RTDB Error:", error);
-    setError(error);
+  const handleError = useCallback((error: unknown) => {
+    const normalizedError = error instanceof Error ? error : new Error('RTDB Error');
+    console.error("RTDB Error:", normalizedError);
+    setError(normalizedError);
     setData(null);
     setIsLoading(false);
   }, []);

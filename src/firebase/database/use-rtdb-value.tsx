@@ -6,7 +6,6 @@ import {
   onValue,
   off,
   DataSnapshot,
-  DatabaseError,
 } from 'firebase/database';
 import { errorEmitter } from '@/firebase/error-emitter';
 
@@ -15,7 +14,7 @@ type WithId<T> = T & { id: string };
 export interface UseRtdbValueResult<T> {
   data: WithId<T> | null;
   isLoading: boolean;
-  error: DatabaseError | Error | null;
+  error: Error | null;
 }
 
 export function useRtdbValue<T = any>(
@@ -25,7 +24,7 @@ export function useRtdbValue<T = any>(
 
   const [data, setData] = useState<StateDataType>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [error, setError] = useState<DatabaseError | Error | null>(null);
+  const [error, setError] = useState<Error | null>(null);
 
   useEffect(() => {
     if (!memoizedDbRef) {
@@ -48,9 +47,10 @@ export function useRtdbValue<T = any>(
       setIsLoading(false);
     };
 
-    const handleError = (error: DatabaseError) => {
-      console.error("RTDB Error:", error);
-      setError(error);
+    const handleError = (error: unknown) => {
+      const normalizedError = error instanceof Error ? error : new Error('RTDB Error');
+      console.error("RTDB Error:", normalizedError);
+      setError(normalizedError);
       setData(null);
       setIsLoading(false);
       // Global error emission if needed
