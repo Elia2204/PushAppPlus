@@ -7,6 +7,7 @@ runConfig:
 database:
   # Valid values are "realtime_database" or "firestore"
   service: firestore
+  databaseId: data0ne
 headers:
   - path: /
     headers:
