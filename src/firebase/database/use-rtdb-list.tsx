@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   Query,
   onValue,
@@ -27,6 +27,44 @@ export function useRtdbList<T = any>(
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<DatabaseError | Error | null>(null);
 
+  const handleValue = useCallback((snapshot: DataSnapshot) => {
+    if (snapshot.exists()) {
+      const val = snapshot.val();
+      let results: ResultItemType[] = [];
+      
+      // Firebase can return an array for queries with orderBy.
+      if (Array.isArray(val)) {
+          // If Firebase returns an array (which can happen with certain queries), filter out nulls.
+          // When using limitToLast, Firebase might include nulls for sparse arrays.
+          results = val.filter(item => item).map((item, index) => ({
+              ...item,
+              // If the item doesn't have its own ID, we can't rely on the array index.
+              // It's crucial that data pushed to lists has a unique ID stored in it.
+              id: item.id || `generated-id-${index}`,
+          }));
+      } else if (typeof val === 'object' && val !== null) {
+          // Handle data as an object (the most common case).
+          results = Object.keys(val).map(key => ({
+              ...(val[key] as T),
+              id: key,
+          }));
+      }
+      setData(results);
+    } else {
+      setData([]); // No data exists at the query location.
+    }
+    setError(null);
+    setIsLoading(false);
+  }, []);
+
+  const handleError = useCallback((error: DatabaseError) => {
+    console.error("RTDB Error:", error);
+    setError(error);
+    setData(null);
+    setIsLoading(false);
+  }, []);
+
+
   useEffect(() => {
     if (!memoizedQuery) {
       setData(null);
@@ -38,43 +76,6 @@ export function useRtdbList<T = any>(
     setIsLoading(true);
     setError(null);
 
-    const handleValue = (snapshot: DataSnapshot) => {
-      if (snapshot.exists()) {
-        const val = snapshot.val();
-        let results: ResultItemType[] = [];
-        
-        // Firebase can return an array for queries with orderBy.
-        if (Array.isArray(val)) {
-            // If Firebase returns an array (which can happen with certain queries), filter out nulls.
-            // When using limitToLast, Firebase might include nulls for sparse arrays.
-            results = val.filter(item => item).map((item, index) => ({
-                ...item,
-                // If the item doesn't have its own ID, we can't rely on the array index.
-                // It's crucial that data pushed to lists has a unique ID stored in it.
-                id: item.id || `generated-id-${index}`,
-            }));
-        } else if (typeof val === 'object' && val !== null) {
-            // Handle data as an object (the most common case).
-            results = Object.keys(val).map(key => ({
-                ...(val[key] as T),
-                id: key,
-            }));
-        }
-        setData(results);
-      } else {
-        setData([]); // No data exists at the query location.
-      }
-      setError(null);
-      setIsLoading(false);
-    };
-
-    const handleError = (error: DatabaseError) => {
-      console.error("RTDB Error:", error);
-      setError(error);
-      setData(null);
-      setIsLoading(false);
-    };
-
     onValue(memoizedQuery, handleValue, handleError);
 
     return () => {
@@ -82,8 +83,7 @@ export function useRtdbList<T = any>(
         off(memoizedQuery, 'value', handleValue);
       }
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [memoizedQuery]);
+  }, [memoizedQuery, handleValue, handleError]);
 
   return { data, isLoading, error };
 }
