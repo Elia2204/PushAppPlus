@@ -9,6 +9,13 @@ const motivationalPhrases = [
   "Spingi te stesso, perché nessun altro lo farà per te.",
   "Il successo è la somma di piccoli sforzi ripetuti giorno dopo giorno.",
   "Cadi sette volte, rialzati otto.",
+  "Il dolore è temporaneo, l'orgoglio è per sempre.",
+  "Non aspettare l'opportunità, creala.",
+  "L'unico allenamento sbagliato è quello che non fai.",
+  "Sii più forte delle tue scuse.",
+  "Ogni passo conta, non importa quanto piccolo.",
+  "La trasformazione inizia dove finisce la tua zona di comfort.",
+  "Fatto è meglio di perfetto."
 ];
 
 export default function MotivationalTicker() {
@@ -22,7 +29,7 @@ export default function MotivationalTicker() {
             </span>
             ))}
         </div>
-        <div className="flex">
+        <div className="flex" aria-hidden="true">
             {motivationalPhrases.map((phrase, index) => (
             <span key={`p2-${index}`} className="mx-8 text-sm font-medium">
                 {phrase}
