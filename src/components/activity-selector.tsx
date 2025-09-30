@@ -4,9 +4,9 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
-import { updateRtdbNonBlocking } from '@/firebase';
+import { useFirestore } from '@/firebase';
+import { doc, updateDoc } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
-import type { DatabaseReference } from 'firebase/database';
 import type { ActivityChoice } from '@/lib/types';
 import { Bike, Footprints, Dumbbell, MountainSnow, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -20,20 +20,20 @@ const activities: { name: ActivityChoice, icon: React.ElementType }[] = [
 
 interface ActivitySelectorProps {
   user: User;
-  userDocRef: DatabaseReference;
 }
 
-export default function ActivitySelector({ user, userDocRef }: ActivitySelectorProps) {
+export default function ActivitySelector({ user }: ActivitySelectorProps) {
   const [selectedActivity, setSelectedActivity] = useState<ActivityChoice | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
+  const db = useFirestore();
 
   const handleSelectActivity = (activity: ActivityChoice) => {
     setSelectedActivity(activity);
   };
 
-  const handleSubmit = () => {
-    if (!selectedActivity || !userDocRef) {
+  const handleSubmit = async () => {
+    if (!selectedActivity) {
       toast({
         variant: 'destructive',
         title: 'Selezione richiesta',
@@ -44,17 +44,28 @@ export default function ActivitySelector({ user, userDocRef }: ActivitySelectorP
     
     setIsSubmitting(true);
     
-    const initialUserData = {
-      activity: selectedActivity,
-      league: 'Bronze',
-    };
-
-    updateRtdbNonBlocking(userDocRef, initialUserData);
-    
-    toast({
-      title: 'Benvenuto!',
-      description: `Hai scelto ${selectedActivity}. La tua avventura nella lega Bronze è iniziata!`,
-    });
+    try {
+      const userDocRef = doc(db, `users/${user.uid}`);
+      const initialUserData = {
+        activity: selectedActivity,
+        league: 'Bronze',
+      };
+      await updateDoc(userDocRef, initialUserData);
+      
+      toast({
+        title: 'Benvenuto!',
+        description: `Hai scelto ${selectedActivity}. La tua avventura nella lega Bronze è iniziata!`,
+      });
+    } catch (error) {
+       console.error("Error setting activity: ", error);
+       toast({
+          variant: "destructive",
+          title: 'Errore',
+          description: "Impossibile salvare l'attività. Riprova."
+       })
+    } finally {
+        setIsSubmitting(false);
+    }
     // The main page will automatically re-render and show the dashboard
   };
 

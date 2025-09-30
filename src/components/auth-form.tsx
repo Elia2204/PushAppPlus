@@ -14,12 +14,13 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useAuth, useDatabase, setRtdbNonBlocking } from '@/firebase';
+import { useAuth, useFirestore } from '@/firebase';
 import { initiateEmailSignIn, initiateEmailSignUp, initiateGoogleSignIn } from '@/firebase/non-blocking-login';
-import { ref } from 'firebase/database';
+import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { useEffect, useState } from 'react';
 import { onAuthStateChanged, User as FirebaseUser, getAuth, signInWithEmailAndPassword, linkWithCredential, AuthError, OAuthCredential } from 'firebase/auth';
+import type { UserProfile } from '@/lib/types';
 
 const loginSchema = z.object({
   email: z.string().email({ message: 'Inserisci un indirizzo email valido.' }),
@@ -34,7 +35,7 @@ const registerSchema = z.object({
 
 export function AuthForm() {
   const auth = useAuth();
-  const db = useDatabase();
+  const db = useFirestore();
   const { toast } = useToast();
   const [googleCredential, setGoogleCredential] = useState<OAuthCredential | null>(null);
 
@@ -51,27 +52,36 @@ export function AuthForm() {
   useEffect(() => {
     if (!auth || !db) return;
 
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      // Check if this is a new user
-      if (user && user.metadata.creationTime === user.metadata.lastSignInTime) {
-        const userRef = ref(db, `users/${user.uid}`);
-        
-        const name = user.displayName || registerForm.getValues('name') || `User-${user.uid.substring(0,5)}`;
-        const avatar = user.photoURL || `https://i.pravatar.cc/150?u=${user.uid}`;
-        
-        setRtdbNonBlocking(userRef, {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        const userDocRef = doc(db, 'users', user.uid);
+        const userDoc = await getDoc(userDocRef);
+
+        // Create a new document only if it doesn't exist
+        if (!userDoc.exists()) {
+          const name = user.displayName || registerForm.getValues('name') || `User-${user.uid.substring(0,5)}`;
+          const avatar = user.photoURL || `https://picsum.photos/seed/${user.uid}/150/150`;
+
+          const newUserProfile: UserProfile = {
             id: user.uid,
             name: name,
-            email: user.email,
+            email: user.email!,
             avatarUrl: avatar,
             score: 0,
             streak: 0,
-        });
+          };
+          
+          try {
+            await setDoc(userDocRef, newUserProfile);
+          } catch(error) {
+             console.error("Error creating user document:", error);
+          }
+        }
       }
     });
 
     return () => unsubscribe();
-  }, [auth, db, registerForm, toast]);
+  }, [auth, db, registerForm]);
 
   const handleAuthError = (error: AuthError & { credential?: OAuthCredential }) => {
     if (error.code === 'auth/account-exists-with-different-credential') {

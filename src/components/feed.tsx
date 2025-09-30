@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useRtdbList, useMemoFirebase, useDatabase, setRtdbNonBlocking } from '@/firebase';
+import { useFirestoreQuery, useMemoFirebase, useFirestore } from '@/firebase';
 import type { Activity } from '@/lib/types';
 import { Card, CardHeader, CardContent, CardFooter } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -10,7 +10,7 @@ import { it } from 'date-fns/locale';
 import Image from 'next/image';
 import { MessageCircle, Heart } from 'lucide-react';
 import Link from 'next/link';
-import { query, ref, orderByChild, limitToLast } from 'firebase/database';
+import { collection, query, orderBy, limit, doc, deleteDoc, setDoc } from 'firebase/firestore';
 import { Skeleton } from './ui/skeleton';
 import { cn } from '@/lib/utils';
 import { useUser } from '@/firebase/auth/use-user';
@@ -38,31 +38,33 @@ function ActivityCardSkeleton() {
 }
 
 
-function ActivityCard({ activity, onCommentClick }: { activity: Activity, onCommentClick: (activityId: string) => void }) {
+function ActivityCard({ activity, onCommentClick, hasLiked }: { activity: Activity, onCommentClick: (activityId: string) => void, hasLiked: boolean }) {
   const { user } = useUser();
-  const db = useDatabase();
+  const db = useFirestore();
+  
   const timeAgo = activity.createdAt
-    ? formatDistanceToNow(new Date(activity.createdAt), { addSuffix: true, locale: it })
+    ? formatDistanceToNow(activity.createdAt.toDate(), { addSuffix: true, locale: it })
     : 'Poco fa';
   
   const userName = activity.userName || 'Utente';
   const userAvatar = activity.userAvatar;
 
-  const likesCount = activity.likes ? Object.keys(activity.likes).length : 0;
-  const hasLiked = user && activity.likes ? activity.likes[user.uid] === true : false;
-  const commentsCount = activity.comments ? Object.keys(activity.comments).length : 0;
-
-
-  const handleLike = () => {
+  const handleLike = async () => {
     if (!user || !db) return;
 
-    const likeRef = ref(db, `activities/${activity.id}/likes/${user.uid}`);
+    const likeRef = doc(db, `activities/${activity.id}/likes/${user.uid}`);
     
-    // Toggle the like status
-    if (hasLiked) {
-      setRtdbNonBlocking(likeRef, null); // Using set with null to remove the key
-    } else {
-      setRtdbNonBlocking(likeRef, true);
+    try {
+      if (hasLiked) {
+        await deleteDoc(likeRef);
+      } else {
+        await setDoc(likeRef, {
+          userId: user.uid,
+          createdAt: new Date(),
+        });
+      }
+    } catch(error) {
+       console.error("Error toggling like:", error);
     }
   };
 
@@ -110,9 +112,9 @@ function ActivityCard({ activity, onCommentClick }: { activity: Activity, onComm
           </button>
         </div>
 
-        {likesCount > 0 && (
+        {activity.likesCount && activity.likesCount > 0 && (
           <p className="text-xs font-semibold text-muted-foreground mt-3">
-            Piace a {likesCount} {likesCount === 1 ? 'persona' : 'persone'}
+            Piace a {activity.likesCount} {activity.likesCount === 1 ? 'persona' : 'persone'}
           </p>
         )}
 
@@ -125,9 +127,9 @@ function ActivityCard({ activity, onCommentClick }: { activity: Activity, onComm
           {' '}
           {activity.action === 'completed' && <span className="font-medium text-primary">{activity.challengeText}</span>}
         </p>
-         {commentsCount > 0 && (
+         {activity.commentsCount && activity.commentsCount > 0 && (
           <button className="text-sm text-muted-foreground mt-2 hover:text-foreground" onClick={() => onCommentClick(activity.id)}>
-            Mostra tutti i {commentsCount} commenti
+            Mostra tutti i {activity.commentsCount} commenti
           </button>
         )}
       </CardFooter>
@@ -136,20 +138,29 @@ function ActivityCard({ activity, onCommentClick }: { activity: Activity, onComm
 }
 
 export default function Feed() {
-  const db = useDatabase();
+  const db = useFirestore();
+  const { user } = useUser();
   const [isCommentSheetOpen, setCommentSheetOpen] = useState(false);
   const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null);
 
   const activitiesQuery = useMemoFirebase(() => {
     if (!db) return null;
     return query(
-      ref(db, 'activities'),
-      orderByChild('createdAt'),
-      limitToLast(20) 
+      collection(db, 'activities'),
+      orderBy('createdAt', 'desc'),
+      limit(20) 
     );
   }, [db]);
+  
+  const likesQuery = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return query(collection(db, `users/${user.uid}/likedActivities`));
+  }, [db, user]);
 
-  const { data: activities, isLoading, error } = useRtdbList<Activity>(activitiesQuery);
+  const { data: activities, isLoading, error } = useFirestoreQuery<Activity>(activitiesQuery);
+  const { data: likedActivities } = useFirestoreQuery(likesQuery);
+
+  const likedActivitiesSet = useMemo(() => new Set(likedActivities?.map(l => l.id)), [likedActivities]);
 
   const handleCommentClick = (activityId: string) => {
     setSelectedActivityId(activityId);
@@ -182,13 +193,15 @@ export default function Feed() {
     );
   }
 
-  // Since limitToLast with orderByChild gets them in ascending order, we reverse on the client.
-  const sortedActivities = [...activities].reverse();
-
   return (
     <div className="max-w-xl mx-auto py-2">
-      {sortedActivities.map(activity => (
-        <ActivityCard key={activity.id} activity={activity} onCommentClick={handleCommentClick} />
+      {activities.map(activity => (
+        <ActivityCard 
+            key={activity.id} 
+            activity={activity} 
+            onCommentClick={handleCommentClick} 
+            hasLiked={likedActivitiesSet.has(activity.id)}
+        />
       ))}
       {selectedActivityId && (
         <CommentSheet 

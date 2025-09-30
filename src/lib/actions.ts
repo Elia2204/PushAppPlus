@@ -1,11 +1,11 @@
 'use server';
 
 import { ref as storageRef, uploadString, getDownloadURL } from 'firebase/storage';
-import { ref as databaseRef, runTransaction, push, set, serverTimestamp } from 'firebase/database';
+import { doc, runTransaction, addDoc, collection, serverTimestamp, increment, writeBatch } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import type { User as FirebaseUser } from 'firebase/auth';
 import type { FirebaseStorage } from 'firebase/storage';
-import type { Database } from 'firebase/database';
+import type { Firestore } from 'firebase/firestore';
 import type { UserProfile } from './types';
 import { LEAGUES } from '@/components/leagues/league-data';
 
@@ -14,81 +14,73 @@ interface CompleteChallengeParams {
   user: FirebaseUser;
   challengeText: string;
   storage: FirebaseStorage;
-  db: Database;
+  db: Firestore;
 }
 
-// Determines the points awarded for completing a challenge.
 const POINTS_PER_CHALLENGE = 10;
 
-/**
- * Handles the complete process of a user submitting proof for a challenge.
- * 1. Uploads the photo to Firebase Storage.
- * 2. Creates a new activity record in the Realtime Database.
- * 3. Updates the user's score, streak and league in a single transaction.
- */
 export async function completeChallenge({ photoDataUrl, user, challengeText, storage, db }: CompleteChallengeParams): Promise<void> {
   try {
-    // 1. Upload Photo to Storage
     const photoId = uuidv4();
     const filePath = `challenges/${user.uid}/${photoId}.jpg`;
     const imageRef = storageRef(storage, filePath);
     
-    // Upload the base64 string
     const uploadResult = await uploadString(imageRef, photoDataUrl, 'data_url');
     const photoUrl = await getDownloadURL(uploadResult.ref);
 
-    // 2. Create Activity Record
-    const activitiesRef = databaseRef(db, 'activities');
-    const newActivityRef = push(activitiesRef);
-    
-    await set(newActivityRef, {
-      id: newActivityRef.key,
-      userId: user.uid,
-      userName: user.displayName || 'Utente Anonimo',
-      userAvatar: user.photoURL || `https://i.pravatar.cc/150?u=${user.uid}`,
-      action: 'completed',
-      photoUrl: photoUrl,
-      challengeText: challengeText,
-      createdAt: serverTimestamp(),
-    });
+    const userRef = doc(db, `users/${user.uid}`);
+    const activitiesColRef = collection(db, 'activities');
 
-    // 3. Update User Score and Streak
-    const userRef = databaseRef(db, `users/${user.uid}`);
-    
-    await runTransaction(userRef, (currentData: UserProfile | null) => {
-        if (currentData) {
-            const now = Date.now();
-            const lastResponse = currentData.lastResponseTimestamp || 0;
-            const oneDay = 24 * 60 * 60 * 1000;
-            const isConsecutive = (now - lastResponse) < (2 * oneDay); // Allow up to 48 hours for consecutive days
+    await runTransaction(db, async (transaction) => {
+      const userDoc = await transaction.get(userRef);
+      if (!userDoc.exists()) {
+        throw new Error("User document does not exist!");
+      }
 
-            const newScore = (currentData.score || 0) + POINTS_PER_CHALLENGE;
+      const userData = userDoc.data() as UserProfile;
+      const now = Date.now();
+      const lastResponse = userData.lastResponseTimestamp || 0;
+      const oneDay = 24 * 60 * 60 * 1000;
+      const isConsecutive = (now - lastResponse) < (2 * oneDay);
 
-            // Check for league promotion
-            const currentLeagueIndex = LEAGUES.findIndex(l => l.name === currentData.league);
-            let newLeague = currentData.league;
+      const newScore = (userData.score || 0) + POINTS_PER_CHALLENGE;
+      const currentLeagueIndex = LEAGUES.findIndex(l => l.name === userData.league);
+      let newLeague = userData.league;
 
-            if (currentLeagueIndex < LEAGUES.length - 1) {
-              const nextLeague = LEAGUES[currentLeagueIndex + 1];
-              if (newScore >= nextLeague.minScore) {
-                newLeague = nextLeague.name;
-              }
-            }
-            
-            return {
-                ...currentData,
-                score: newScore,
-                streak: isConsecutive ? (currentData.streak || 0) + 1 : 1,
-                lastResponseTimestamp: now,
-                league: newLeague,
-            };
+      if (currentLeagueIndex < LEAGUES.length - 1) {
+        const nextLeague = LEAGUES[currentLeagueIndex + 1];
+        if (newScore >= nextLeague.minScore) {
+          newLeague = nextLeague.name;
         }
-        return currentData; // Abort transaction if user data doesn't exist
+      }
+      
+      transaction.update(userRef, {
+        score: newScore,
+        streak: isConsecutive ? (userData.streak || 0) + 1 : 1,
+        lastResponseTimestamp: now,
+        league: newLeague,
+      });
+
+      const newActivityData = {
+        userId: user.uid,
+        userName: user.displayName || 'Utente Anonimo',
+        userAvatar: user.photoURL || `https://i.pravatar.cc/150?u=${user.uid}`,
+        action: 'completed' as const,
+        photoUrl: photoUrl,
+        challengeText: challengeText,
+        createdAt: serverTimestamp(),
+        likesCount: 0,
+        commentsCount: 0,
+      };
+
+      // In Firestore, we use `addDoc` on a collection reference which is done outside the transaction's `set/update/delete` methods
+      // but we create a new doc ref inside the transaction scope to ensure atomicity
+      const newActivityRef = doc(collection(db, "activities"));
+      transaction.set(newActivityRef, newActivityData);
     });
 
   } catch (error) {
     console.error('Failed to complete challenge:', error);
-    // Re-throw the error to be caught by the calling function in the component
     throw new Error('Failed to process the challenge completion.');
   }
 }

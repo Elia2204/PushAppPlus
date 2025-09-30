@@ -9,24 +9,24 @@ import Link from 'next/link';
 import { ArrowLeft, Flame } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import Image from 'next/image';
-import { useDatabase, useRtdbValue, useRtdbList, useMemoFirebase } from '@/firebase';
-import { ref, query, orderByChild, equalTo } from 'firebase/database';
+import { useFirestore, useFirestoreDocument, useFirestoreQuery, useMemoFirebase } from '@/firebase';
+import { collection, doc, query, where, orderBy, limit } from 'firebase/firestore';
 
 
 function UserActivityFeed({ userId }: { userId: string }) {
-    const db = useDatabase();
+    const db = useFirestore();
 
     const activitiesQuery = useMemoFirebase(() => {
         if (!db) return null;
-        // Correct query for RTDB: order by the child key 'userId' and filter for the specific userId.
         return query(
-            ref(db, 'activities'),
-            orderByChild('userId'),
-            equalTo(userId)
+            collection(db, 'activities'),
+            where('userId', '==', userId),
+            orderBy('createdAt', 'desc'),
+            limit(15)
         );
     }, [db, userId]);
     
-    const { data: activities, isLoading } = useRtdbList<Activity>(activitiesQuery);
+    const { data: activities, isLoading } = useFirestoreQuery<Activity>(activitiesQuery);
     
     if (isLoading) {
         return <p className="text-center text-muted-foreground mt-4">Caricamento attività...</p>;
@@ -35,13 +35,10 @@ function UserActivityFeed({ userId }: { userId: string }) {
     if (!activities || activities.length === 0) {
       return <p className="text-center text-muted-foreground mt-4">Nessuna attività da mostrare.</p>;
     }
-
-    // Reverse the array to show the latest activities first
-    const sortedActivities = [...activities].reverse();
-
+    
     return (
         <div className="grid grid-cols-3 gap-1">
-            {sortedActivities.filter(a => a.photoUrl).map(activity => (
+            {activities.filter(a => a.photoUrl).map(activity => (
                 <div key={activity.id} className="relative aspect-square">
                     <Image 
                         src={activity.photoUrl!} 
@@ -59,7 +56,7 @@ function UserActivityFeed({ userId }: { userId: string }) {
 export default function UserProfilePage({ params: { userId } }: { params: { userId: string } }) {
   const { user: currentUser, loading: isUserLoading } = useUser();
   const router = useRouter();
-  const db = useDatabase();
+  const db = useFirestore();
 
   useEffect(() => {
     // If the current user is viewing their own profile via a public link, redirect them to /profile
@@ -70,10 +67,10 @@ export default function UserProfilePage({ params: { userId } }: { params: { user
 
   const userDocRef = useMemoFirebase(() => {
     if (!db || !userId) return null;
-    return ref(db, `users/${userId}`);
+    return doc(db, `users/${userId}`);
   }, [db, userId]);
 
-  const { data: userProfile, isLoading: isProfileLoading } = useRtdbValue<UserProfile>(userDocRef);
+  const { data: userProfile, isLoading: isProfileLoading } = useFirestoreDocument<UserProfile>(userDocRef);
   
   const isLoading = isUserLoading || isProfileLoading;
   

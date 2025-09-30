@@ -7,7 +7,7 @@ import type { User as FirebaseUser } from 'firebase/auth';
 import { ChevronLeft, Camera, RefreshCcw, Loader2, Send } from 'lucide-react';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { completeChallenge } from '@/lib/actions';
-import { useDatabase, useStorage } from '@/firebase';
+import { useFirestore, useStorage } from '@/firebase';
 
 interface CameraViewProps {
   user: FirebaseUser;
@@ -22,7 +22,7 @@ export default function CameraView({ user, challengeText, onBack }: CameraViewPr
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
-  const db = useDatabase();
+  const db = useFirestore();
   const storage = useStorage();
 
   useEffect(() => {

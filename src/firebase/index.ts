@@ -3,9 +3,9 @@
 import { firebaseConfig } from '@/firebase/config';
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import { getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, writeBatch, runTransaction, query, where, orderBy, limit, serverTimestamp } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
-import { getDatabase, runTransaction, update, remove, set, push, serverTimestamp } from 'firebase/database';
+import { getDatabase } from 'firebase/database';
 
 export function initializeFirebase() {
   if (getApps().length) {
@@ -27,11 +27,11 @@ export function getSdks(firebaseApp: FirebaseApp) {
 
 export * from './provider';
 export * from './client-provider';
-export * from './database/use-rtdb-list';
-export * from './database/use-rtdb-value';
+export * from './firestore/use-firestore-query';
+export * from './firestore/use-firestore-document';
 export * from './non-blocking-updates';
 export * from './non-blocking-login';
 export * from './errors';
 export * from './error-emitter';
 export * from './auth/use-user';
-export { runTransaction, update, remove, set, push, serverTimestamp };
+export { collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, addDoc, writeBatch, runTransaction, query, where, orderBy, limit, serverTimestamp };

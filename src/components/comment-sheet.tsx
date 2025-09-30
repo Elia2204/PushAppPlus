@@ -11,10 +11,10 @@ import {
 } from "@/components/ui/sheet";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { useDatabase, useRtdbValue, useMemoFirebase, push, set } from '@/firebase';
+import { useFirestore, useMemoFirebase, useFirestoreQuery } from '@/firebase';
 import { useUser } from '@/firebase/auth/use-user';
-import { ref, serverTimestamp } from 'firebase/database';
-import type { Activity, Comment } from '@/lib/types';
+import { collection, query, orderBy, addDoc, serverTimestamp } from 'firebase/firestore';
+import type { Comment } from '@/lib/types';
 import { formatDistanceToNow } from 'date-fns';
 import { it } from 'date-fns/locale';
 import { Textarea } from '@/components/ui/textarea';
@@ -38,7 +38,7 @@ function CommentSkeleton() {
 
 function CommentItem({ comment }: { comment: Comment }) {
     const timeAgo = comment.createdAt
-    ? formatDistanceToNow(new Date(comment.createdAt), { addSuffix: true, locale: it })
+    ? formatDistanceToNow(comment.createdAt.toDate(), { addSuffix: true, locale: it })
     : 'Poco fa';
 
     return (
@@ -60,33 +60,23 @@ function CommentItem({ comment }: { comment: Comment }) {
 
 export function CommentSheet({ open, onOpenChange, activityId }: { open: boolean, onOpenChange: (open: boolean) => void, activityId: string }) {
   const { user } = useUser();
-  const db = useDatabase();
+  const db = useFirestore();
   const { toast } = useToast();
   const [newComment, setNewComment] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const commentsRef = useMemoFirebase(() => {
+  const commentsQuery = useMemoFirebase(() => {
     if (!db || !activityId) return null;
-    return ref(db, `activities/${activityId}/comments`);
+    return query(collection(db, `activities/${activityId}/comments`), orderBy('createdAt', 'asc'));
   }, [db, activityId]);
 
-  const { data: comments, isLoading } = useRtdbValue<{ [key: string]: Comment }>(commentsRef);
-  
-  const commentsArray: Comment[] = comments 
-    ? Object.keys(comments)
-        .map(key => ({
-            ...(comments[key] as Comment),
-            id: key,
-        }))
-        // This is the fix: only include comments that have a valid, server-set timestamp.
-        .filter(comment => typeof comment.createdAt === 'number')
-        .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
-    : [];
-
+  const { data: comments, isLoading } = useFirestoreQuery<Comment>(commentsQuery);
 
   const handleAddComment = async () => {
-    if (!newComment.trim() || !user || !db || !commentsRef) return;
+    if (!newComment.trim() || !user || !db || !commentsQuery) return;
     setIsSubmitting(true);
+    
+    const commentsColRef = collection(db, `activities/${activityId}/comments`);
 
     const commentData = {
         userId: user.uid,
@@ -97,10 +87,8 @@ export function CommentSheet({ open, onOpenChange, activityId }: { open: boolean
     };
     
     try {
-        const newCommentRef = push(commentsRef);
-        await set(newCommentRef, {...commentData, id: newCommentRef.key });
+        await addDoc(commentsColRef, commentData);
         setNewComment("");
-        // No toast needed, the comment will appear
     } catch (error) {
         console.error("Error adding comment:", error);
         toast({ variant: 'destructive', title: "Errore", description: "Impossibile aggiungere il commento."})
@@ -124,10 +112,10 @@ export function CommentSheet({ open, onOpenChange, activityId }: { open: boolean
                         <CommentSkeleton />
                     </>
                 )}
-                {!isLoading && commentsArray.length === 0 && (
+                {!isLoading && comments && comments.length === 0 && (
                     <p className="text-center text-muted-foreground pt-8">Nessun commento. Sii il primo a scriverne uno!</p>
                 )}
-                {commentsArray.map(comment => <CommentItem key={comment.id} comment={comment} />)}
+                {comments && comments.map(comment => <CommentItem key={comment.id} comment={comment} />)}
             </div>
         </ScrollArea>
         <SheetFooter className="mt-auto -mx-6 px-6 pt-4 border-t bg-background">

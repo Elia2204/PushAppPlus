@@ -9,25 +9,25 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { useRtdbList, useMemoFirebase, useDatabase } from '@/firebase';
-import { ref, query, orderByChild, limitToLast } from 'firebase/database';
+import { useFirestore, useMemoFirebase, useFirestoreQuery } from '@/firebase';
+import { collection, query, orderBy, limit } from 'firebase/firestore';
 import type { UserProfile } from '@/lib/types';
 import { Crown, Flame } from 'lucide-react';
 import Link from 'next/link';
 
 export default function Leaderboard() {
-  const db = useDatabase();
+  const db = useFirestore();
 
   const usersQuery = useMemoFirebase(() => {
     if (!db) return null;
     return query(
-      ref(db, 'users'),
-      orderByChild('score'),
-      limitToLast(25) // Get the top 25 users by score
+      collection(db, 'users'),
+      orderBy('score', 'desc'),
+      limit(25)
     );
   }, [db]);
 
-  const { data: users, isLoading, error } = useRtdbList<UserProfile>(usersQuery);
+  const { data: users, isLoading, error } = useFirestoreQuery<UserProfile>(usersQuery);
 
   const getRankColor = (rank: number) => {
     if (rank === 0) return 'text-amber-400';
@@ -43,10 +43,7 @@ export default function Leaderboard() {
   if (error) {
     return <div className="text-center py-8 text-destructive">Errore nel caricamento della classifica.</div>;
   }
-
-  // RTDB with limitToLast returns them in ascending order of score. We need to reverse for the leaderboard.
-  const sortedUsers = users ? [...users].reverse() : [];
-
+  
   return (
     <>
       <Table>
@@ -59,7 +56,7 @@ export default function Leaderboard() {
           </TableRow>
         </TableHeader>
         <TableBody>
-           {sortedUsers && sortedUsers.map((user, index) => (
+           {users && users.map((user, index) => (
              <TableRow key={user.id}>
                 <TableCell className={`text-center font-bold text-lg ${getRankColor(index)}`}>
                   {index === 0 ? <Crown className="inline-block h-5 w-5" /> : index + 1}
@@ -86,7 +83,7 @@ export default function Leaderboard() {
            ))}
         </TableBody>
       </Table>
-       {!sortedUsers || sortedUsers.length === 0 && !isLoading && (
+       {!users || users.length === 0 && !isLoading && (
         <div className="text-center py-8">
             <h3 className="text-xl font-semibold">Classifica vuota</h3>
             <p className="text-muted-foreground mt-2 max-w-sm mx-auto">

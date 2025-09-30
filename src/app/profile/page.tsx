@@ -3,8 +3,8 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/firebase/auth/use-user';
-import { useDatabase, useRtdbValue, useRtdbList, updateRtdbNonBlocking, useMemoFirebase, setRtdbNonBlocking, removeRtdbNonBlocking, update } from '@/firebase';
-import { ref, query, orderByChild, equalTo, limitToLast, remove } from 'firebase/database';
+import { useFirestore, useFirestoreDocument, useFirestoreQuery, useMemoFirebase } from '@/firebase';
+import { collection, doc, query, where, orderBy, limit, writeBatch, getDocs, DocumentReference, updateDoc } from 'firebase/firestore';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -65,19 +65,19 @@ const avatars = [
 ];
 
 function UserActivityFeed({ userId }: { userId: string }) {
-    const db = useDatabase();
+    const db = useFirestore();
 
     const activitiesQuery = useMemoFirebase(() => {
         if (!db) return null;
-        // Correct query for RTDB: order by the child key 'userId' and filter for the specific userId.
         return query(
-            ref(db, 'activities'),
-            orderByChild('userId'),
-            equalTo(userId)
+            collection(db, 'activities'),
+            where('userId', '==', userId),
+            orderBy('createdAt', 'desc'),
+            limit(15)
         );
     }, [db, userId]);
     
-    const { data: activities, isLoading } = useRtdbList<Activity>(activitiesQuery);
+    const { data: activities, isLoading } = useFirestoreQuery<Activity>(activitiesQuery);
 
     if (isLoading) {
         return <p className="text-center text-muted-foreground mt-4">Caricamento attività...</p>;
@@ -87,12 +87,9 @@ function UserActivityFeed({ userId }: { userId: string }) {
       return <p className="text-center text-muted-foreground mt-4">Nessuna attività recente. Completa una sfida!</p>;
     }
 
-    // Reverse the array to show the latest activities first
-    const sortedActivities = [...activities].reverse();
-
     return (
         <div className="grid grid-cols-3 gap-1">
-            {sortedActivities.filter(a => a.photoUrl).map(activity => (
+            {activities.filter(a => a.photoUrl).map(activity => (
                 <div key={activity.id} className="relative aspect-square">
                     <Image 
                         src={activity.photoUrl!} 
@@ -109,29 +106,34 @@ function UserActivityFeed({ userId }: { userId: string }) {
 
 function UsersList() {
     const { user: currentUser } = useUser();
-    const db = useDatabase();
+    const db = useFirestore();
     
     const usersQuery = useMemoFirebase(() => {
         if (!db) return null;
-        return query(ref(db, 'users'), orderByChild('name'));
+        return query(collection(db, 'users'), orderBy('name'));
     }, [db]);
     
-    const friendshipsRef = useMemoFirebase(() => {
+    const friendshipsQuery = useMemoFirebase(() => {
         if (!db || !currentUser) return null;
-        return ref(db, `friendships/${currentUser.uid}`);
-    },[db, currentUser]);
+        return query(collection(db, `friendships/${currentUser.uid}/following`));
+    }, [db, currentUser]);
 
-    const { data: users, isLoading: usersLoading } = useRtdbList<UserProfile>(usersQuery);
-    const { data: friendships, isLoading: friendshipsLoading } = useRtdbValue<Friendship>(friendshipsRef);
+    const { data: users, isLoading: usersLoading } = useFirestoreQuery<UserProfile>(usersQuery);
+    const { data: friendships, isLoading: friendshipsLoading } = useFirestoreQuery(friendshipsQuery);
+    
+    const followingSet = useMemo(() => new Set(friendships?.map(f => f.id)), [friendships]);
 
-    const handleFollow = (targetUserId: string, isFollowing: boolean) => {
+    const handleFollow = async (targetUserId: string, isFollowing: boolean) => {
         if (!currentUser || !db) return;
-        const friendshipRef = ref(db, `friendships/${currentUser.uid}/${targetUserId}`);
+        const friendshipRef = doc(db, `friendships/${currentUser.uid}/following/${targetUserId}`);
+        const batch = writeBatch(db);
+
         if (isFollowing) {
-            removeRtdbNonBlocking(friendshipRef);
+            batch.delete(friendshipRef);
         } else {
-            setRtdbNonBlocking(friendshipRef, true);
+            batch.set(friendshipRef, { following: true });
         }
+        await batch.commit();
     };
 
     if (usersLoading || friendshipsLoading) {
@@ -141,7 +143,7 @@ function UsersList() {
     return (
         <div className="space-y-2 mt-4">
             {users?.filter(u => u.id !== currentUser?.uid).map(user => {
-                const isFollowing = friendships ? friendships[user.id] === true : false;
+                const isFollowing = followingSet.has(user.id);
                 return (
                     <div key={user.id} className="flex items-center justify-between p-2 rounded-lg hover:bg-muted">
                         <Link href={`/profile/${user.id}`} passHref>
@@ -168,7 +170,7 @@ function UsersList() {
     );
 }
 
-function ChangeActivityDialog({ userDocRef, currentActivity }: { userDocRef: any, currentActivity: ActivityChoice }) {
+function ChangeActivityDialog({ userDocRef, currentActivity }: { userDocRef: DocumentReference | null, currentActivity: ActivityChoice }) {
     const [isOpen, setIsOpen] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [selectedActivity, setSelectedActivity] = useState<ActivityChoice>(currentActivity);
@@ -178,7 +180,7 @@ function ChangeActivityDialog({ userDocRef, currentActivity }: { userDocRef: any
         if (!userDocRef) return;
         setIsSubmitting(true);
         try {
-            await update(userDocRef, { 
+            await updateDoc(userDocRef, { 
                 activity: selectedActivity,
                 score: 0,
                 streak: 0,
@@ -254,27 +256,28 @@ function ChangeActivityDialog({ userDocRef, currentActivity }: { userDocRef: any
 export default function ProfilePage() {
   const { user, loading: isUserLoading } = useUser();
   const router = useRouter();
-  const db = useDatabase();
+  const db = useFirestore();
   const { toast } = useToast();
   const [isAvatarDialogOpen, setAvatarDialogOpen] = useState(false);
+  const [followingCount, setFollowingCount] = useState(0);
 
   const userDocRef = useMemoFirebase(() => {
     if (!db || !user?.uid) return null;
-    return ref(db, `users/${user.uid}`);
+    return doc(db, `users/${user.uid}`);
   }, [db, user?.uid]);
   
-  const myFriendshipsRef = useMemoFirebase(() => {
+  const myFriendshipsQuery = useMemoFirebase(() => {
       if(!db || !user?.uid) return null;
-      return ref(db, `friendships/${user.uid}`);
+      return query(collection(db, `friendships/${user.uid}/following`));
   },[db, user]);
 
-  const { data: userProfile, isLoading: isProfileLoading } = useRtdbValue<UserProfile>(userDocRef);
-  const { data: myFriendships, isLoading: friendshipsLoading } = useRtdbValue<Friendship>(myFriendshipsRef);
+  const { data: userProfile, isLoading: isProfileLoading } = useFirestoreDocument<UserProfile>(userDocRef);
+  const { data: myFriendships, isLoading: friendshipsLoading } = useFirestoreQuery(myFriendshipsQuery);
 
-
-  const followingCount = useMemo(() => {
-    if (!myFriendships) return 0;
-    return Object.keys(myFriendships).filter(key => myFriendships[key] === true).length;
+  useEffect(() => {
+      if(myFriendships) {
+          setFollowingCount(myFriendships.length);
+      }
   }, [myFriendships]);
 
 
@@ -297,38 +300,48 @@ export default function ProfilePage() {
     }
   }, [userProfile, form]);
   
-
-  const onNameSubmit = (data: Pick<z.infer<typeof profileSchema>, 'name'>) => {
+  const onNameSubmit = async (data: z.infer<typeof profileSchema>) => {
     if (!userDocRef || !userProfile) return;
-    
     if (data.name === userProfile.name) return;
 
-    updateRtdbNonBlocking(userDocRef, { name: data.name });
-    toast({
-      title: 'Profilo aggiornato',
-      description: 'Il tuo nome è stato modificato con successo.',
-    });
-    form.reset({}, { keepValues: true, keepDirty: false }); 
+    try {
+        await updateDoc(userDocRef, { name: data.name });
+        toast({
+            title: 'Profilo aggiornato',
+            description: 'Il tuo nome è stato modificato con successo.',
+        });
+        form.reset({}, { keepValues: true, keepDirty: false }); 
+    } catch(error) {
+        toast({ variant: 'destructive', title: 'Errore', description: 'Impossibile aggiornare il nome.' });
+    }
   };
   
-  const handleAvatarSelect = (avatarUrl: string) => {
+  const handleAvatarSelect = async (avatarUrl: string) => {
     if (!userDocRef) return;
-    updateRtdbNonBlocking(userDocRef, { avatarUrl });
-    toast({
-      title: 'Avatar aggiornato',
-      description: 'La tua immagine del profilo è stata cambiata.',
-    });
-    setAvatarDialogOpen(false);
+    try {
+        await updateDoc(userDocRef, { avatarUrl });
+        toast({
+          title: 'Avatar aggiornato',
+          description: 'La tua immagine del profilo è stata cambiata.',
+        });
+        setAvatarDialogOpen(false);
+    } catch(error) {
+        toast({ variant: 'destructive', title: 'Errore', description: 'Impossibile aggiornare l\'avatar.' });
+    }
   }
 
-  const handleResetProgress = () => {
+  const handleResetProgress = async () => {
     if (!userDocRef) return;
-    updateRtdbNonBlocking(userDocRef, { score: 0, streak: 0 });
-    toast({
-        variant: "destructive",
-        title: 'Progresso Resettato',
-        description: 'Il tuo punteggio e la tua streak sono stati azzerati.',
-    });
+    try {
+        await updateDoc(userDocRef, { score: 0, streak: 0 });
+        toast({
+            variant: "destructive",
+            title: 'Progresso Resettato',
+            description: 'Il tuo punteggio e la tua streak sono stati azzerati.',
+        });
+    } catch(error) {
+        toast({ variant: "destructive", title: 'Errore', description: 'Impossibile resettare i progressi.' });
+    }
   }
 
   const isLoading = isUserLoading || isProfileLoading || friendshipsLoading;
@@ -495,11 +508,3 @@ export default function ProfilePage() {
     </div>
   );
 }
-
-    
-
-    
-
-    
-
-    

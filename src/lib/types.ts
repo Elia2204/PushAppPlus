@@ -1,5 +1,5 @@
 export type ActivityChoice = 'Ciclismo' | 'Corsa' | 'Flessioni' | 'Sci';
-export type League = 'Bronze' | 'Silver' | 'Gold' | 'Platinum' | 'Diamond';
+export type League = 'Bronze' | 'Silver' | 'Gold' | 'Platinum' | 'Diamond' | 'Master';
 
 export type UserProfile = {
   id: string;
@@ -19,8 +19,13 @@ export type Comment = {
   userName: string;
   userAvatar: string;
   text: string;
-  createdAt: number;
+  createdAt: any; // Firestore Timestamp
 };
+
+export type Like = {
+  userId: string;
+  createdAt: any; // Firestore Timestamp
+}
 
 export type Activity = {
   id: string;
@@ -30,13 +35,11 @@ export type Activity = {
   action: 'completed' | 'skipped';
   photoUrl?: string; // Optional, only for 'completed'
   challengeText: string;
-  createdAt: number;
-  likes?: { [key: string]: boolean };
-  comments?: { [key: string]: Comment };
+  createdAt: any; // Firestore Timestamp
+  likesCount?: number;
+  commentsCount?: number;
 };
 
 export type Friendship = {
   [key: string]: boolean;
 };
-
-    
