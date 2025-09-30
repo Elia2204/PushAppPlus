@@ -3,7 +3,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/firebase/auth/use-user';
-import { useDatabase, useRtdbValue, useRtdbList, updateRtdbNonBlocking, useMemoFirebase, setRtdbNonBlocking, removeRtdbNonBlocking } from '@/firebase';
+import { useDatabase, useRtdbValue, useRtdbList, updateRtdbNonBlocking, useMemoFirebase, setRtdbNonBlocking, removeRtdbNonBlocking, update } from '@/firebase';
 import { ref, query, orderByChild, equalTo, limitToLast, remove } from 'firebase/database';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -159,24 +159,25 @@ function ChangeActivityDialog({ userDocRef, currentActivity }: { userDocRef: any
     const [selectedActivity, setSelectedActivity] = useState<ActivityChoice>(currentActivity);
     const { toast } = useToast();
 
-    const handleChangeActivity = () => {
+    const handleChangeActivity = async () => {
         if (!userDocRef) return;
         setIsSubmitting(true);
-        updateRtdbNonBlocking(userDocRef, { 
-            activity: selectedActivity,
-            score: 0,
-            streak: 0,
-        }).then(() => {
+        try {
+            await update(userDocRef, { 
+                activity: selectedActivity,
+                score: 0,
+                streak: 0,
+            });
             toast({
                 title: 'Attività Cambiata e Progressi Azzerati',
                 description: `La tua nuova attività è ${selectedActivity}. Ricomincia la tua scalata!`,
             });
             setIsOpen(false);
-        }).catch(error => {
+        } catch (error) {
             toast({ variant: "destructive", title: 'Errore', description: 'Impossibile cambiare attività.' });
-        }).finally(() => {
+        } finally {
             setIsSubmitting(false);
-        });
+        }
     }
 
     return (
@@ -479,6 +480,8 @@ export default function ProfilePage() {
     </div>
   );
 }
+
+    
 
     
 
