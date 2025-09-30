@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import Leaderboard from "@/components/leaderboard";
 import { useUser } from "@/firebase/auth/use-user";
-import { useEffect, useState, useMemo } from "react";
+import { useEffect } from "react";
 import { getAuth, signOut } from "firebase/auth";
 import { Button } from '@/components/ui/button';
 import { LogOut, User as UserIcon } from 'lucide-react';
@@ -16,6 +16,8 @@ import { ref } from 'firebase/database';
 import type { UserProfile } from '@/lib/types';
 import MotivationalTicker from '@/components/motivational-ticker';
 import ActivitySelector from '@/components/activity-selector';
+import ChallengeView from '@/components/challenge-view';
+import { areSameDay } from 'date-fns';
 
 export default function Home() {
   const { user, loading: isUserLoading } = useUser();
@@ -40,7 +42,6 @@ export default function Home() {
   const handleLogout = async () => {
     try {
       await signOut(auth);
-      // No need for a toast, the redirect is enough feedback
     } catch (error) {
        toast({
         variant: "destructive",
@@ -51,6 +52,10 @@ export default function Home() {
   };
 
   const isLoading = isUserLoading || isProfileLoading;
+  
+  const hasRespondedToday = userData?.lastResponseTimestamp 
+    ? areSameDay(new Date(userData.lastResponseTimestamp), new Date()) 
+    : false;
 
   if (isLoading || !user) {
     return (
@@ -65,11 +70,17 @@ export default function Home() {
     return <ActivitySelector user={user} userDocRef={userDocRef} />;
   }
 
+  // If user has selected an activity, show the main dashboard
+  if (userData && userData.activity) {
+     return <ChallengeView user={user} userData={userData} hasRespondedToday={hasRespondedToday} />;
+  }
+
+
+  // Fallback content, though one of the above conditions should always be met for a logged-in user.
   return (
     <div className="flex flex-col min-h-screen bg-background text-foreground pb-10">
       <header className="fixed top-0 left-0 right-0 z-10 flex justify-between items-center h-16 px-4 bg-background/80 backdrop-blur-sm border-b border-border">
          <div className="absolute left-4 flex items-center space-x-1">
-           {/* Placeholder for future icon/logo */}
         </div>
         <h1 className="text-xl font-bold text-center w-full">
           Dashboard
