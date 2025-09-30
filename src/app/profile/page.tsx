@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
-import type { UserProfile, Activity, Friendship } from '@/lib/types';
+import type { UserProfile, Activity, Friendship, ActivityChoice } from '@/lib/types';
 import Link from 'next/link';
 import { ArrowLeft, Trash2, UserPlus, UserCheck, Flame } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -38,9 +38,13 @@ import {
 } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import Image from 'next/image';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+const activities: ActivityChoice[] = ['Ciclismo', 'Corsa', 'Flessioni', 'Sci'];
 
 const profileSchema = z.object({
   name: z.string().min(2, { message: 'Il nome deve contenere almeno 2 caratteri.' }).max(30, { message: 'Il nome non può superare i 30 caratteri.' }),
+  activity: z.enum(activities, { required_error: 'Devi selezionare un\'attività.' }),
 });
 
 const AVATAR_COUNT = 15;
@@ -181,6 +185,7 @@ export default function ProfilePage() {
     resolver: zodResolver(profileSchema),
     defaultValues: {
       name: '',
+      activity: 'Flessioni',
     },
   });
 
@@ -191,12 +196,29 @@ export default function ProfilePage() {
   }, [user, isUserLoading, router]);
 
   useEffect(() => {
-    if (userProfile?.name) {
-      form.reset({ name: userProfile.name });
+    if (userProfile) {
+      form.reset({ name: userProfile.name, activity: userProfile.activity || 'Flessioni' });
     }
   }, [userProfile, form]);
+  
+  useEffect(() => {
+    const subscription = form.watch((value, { name, type }) => {
+        if (type === 'change' && (name === 'activity')) {
+            if (!userDocRef) return;
+            const newActivity = value.activity;
+            if (newActivity && newActivity !== userProfile?.activity) {
+                updateRtdbNonBlocking(userDocRef, { activity: newActivity });
+                toast({
+                    title: 'Attività aggiornata',
+                    description: `La tua nuova attività è ${newActivity}.`,
+                });
+            }
+        }
+    });
+    return () => subscription.unsubscribe();
+  }, [form, userDocRef, userProfile, toast]);
 
-  const onSubmit = (data: z.infer<typeof profileSchema>) => {
+  const onNameSubmit = (data: Pick<z.infer<typeof profileSchema>, 'name'>) => {
     if (!userDocRef || !userProfile) return;
     
     if (data.name === userProfile.name) return;
@@ -206,7 +228,7 @@ export default function ProfilePage() {
       title: 'Profilo aggiornato',
       description: 'Il tuo nome è stato modificato con successo.',
     });
-    form.reset({}, { keepValues: true }); 
+    form.reset({}, { keepValues: true, keepDirty: false }); 
   };
   
   const handleAvatarSelect = (avatarUrl: string) => {
@@ -312,11 +334,33 @@ export default function ProfilePage() {
             <TabsContent value="settings">
                 <Card className="w-full mt-2 bg-transparent border-none shadow-none">
                     <Form {...form}>
-                        <form onSubmit={form.handleSubmit(onSubmit)}>
+                        <form onSubmit={form.handleSubmit(onNameSubmit)}>
                         <CardHeader>
                             <CardTitle className="text-lg">Generale</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4 p-1 pt-2">
+                             <FormField
+                                control={form.control}
+                                name="activity"
+                                render={({ field }) => (
+                                    <FormItem>
+                                    <FormLabel>Attività Principale</FormLabel>
+                                    <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value}>
+                                        <FormControl>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Seleziona la tua sfida" />
+                                        </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                        {activities.map(activity => (
+                                            <SelectItem key={activity} value={activity}>{activity}</SelectItem>
+                                        ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
                             <FormField
                             control={form.control}
                             name="name"
@@ -337,7 +381,7 @@ export default function ProfilePage() {
                         </CardContent>
                         <CardFooter className="p-1 pt-4">
                             <Button type="submit" className="w-full" disabled={form.formState.isSubmitting || !form.formState.isDirty}>
-                            Salva Modifiche
+                            Salva Nome
                             </Button>
                         </CardFooter>
                         </form>
