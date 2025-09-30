@@ -399,7 +399,7 @@ export default function ResponseButtons({ user, userData, pushupCount, hasRespon
     <div className="h-[calc(100svh-10rem)] flex flex-col justify-center items-center text-center p-4">
       <div className="mb-8">
         <p className="text-lg md:text-xl text-muted-foreground">Oggi devi fare:</p>
-        <p className="text-6xl md:text-8xl font-bold text-foreground animate-scale-in">
+        <p className="text-6xl md:text-8xl font-bold text-orange-500 animate-scale-in">
           {pushupCount}
         </p>
         <p className="text-xl md:text-2xl font-semibold uppercase text-muted-foreground">Flessioni</p>
