@@ -1,58 +1,43 @@
 {
   "rules": {
-    // By default, no one can read or write to the database.
     ".read": false,
     ".write": false,
-
     "users": {
-      // Anyone authenticated can read the list of users (for leaderboard, profiles).
       ".read": "auth != null",
-      // Index on 'score' for leaderboard queries.
-      ".indexOn": ["score"],
-      
+      ".indexOn": [
+        "score"
+      ],
       "$uid": {
-        // A user can only write to their own profile.
         ".write": "auth != null && auth.uid === $uid",
-        // Validate the data types for user profiles.
-        ".validate": "newData.hasChildren(['id', 'name', 'email', 'avatarUrl', 'score', 'streak']) && newData.child('id').isString() && newData.child('name').isString() && newData.child('email').isString() && newData.child('avatarUrl').isString() && newData.child('score').isNumber() && newData.child('streak').isNumber()"
+        ".validate": "newData.hasChildren(['id', 'name', 'email', 'avatarUrl', 'score', 'streak']) && newData.child('id').isString() && newData.child('name').isString() && newData.child('email').isString() && newData.child('avatarUrl').isString() && newData.child('score').isNumber() && newData.child('streak').isNumber() && (newData.hasChild('activity') ? newData.child('activity').isString() : true) && (newData.hasChild('league') ? newData.child('league').isString() : true)"
       }
     },
-
     "activities": {
-      // Anyone authenticated can read activities for the feed.
       ".read": "auth != null",
-      // Index on 'createdAt' and 'userId' for feed and profile queries.
-      ".indexOn": ["createdAt", "userId"],
-      
+      ".indexOn": [
+        "createdAt",
+        "userId"
+      ],
       "$activityId": {
-        // Allow write if it's a new activity being created by the correct user.
         ".write": "auth != null && (!data.exists() || data.child('userId').val() === auth.uid)",
-        // Validate the basic structure of an activity.
         ".validate": "newData.hasChildren(['id', 'userId', 'userName', 'userAvatar', 'action', 'challengeText', 'createdAt'])",
-
         "likes": {
           "$uid": {
-            // A user can only write their own like (true) or unlike (null).
             ".write": "auth != null && auth.uid === $uid",
             ".validate": "newData.isBoolean()"
           }
         },
         "comments": {
-          // Anyone authenticated can add a comment.
           ".write": "auth != null",
           "$commentId": {
-            // Validate comment structure.
-             ".validate": "newData.hasChildren(['userId', 'userName', 'userAvatar', 'text', 'createdAt'])"
+            ".validate": "newData.hasChildren(['userId', 'userName', 'userAvatar', 'text', 'createdAt'])"
           }
         }
       }
     },
-
     "friendships": {
       "$uid": {
-        // Any authenticated user can read who a user is following.
         ".read": "auth != null",
-        // A user can only write to their own friendship list.
         ".write": "auth != null && auth.uid === $uid"
       }
     }

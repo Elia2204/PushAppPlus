@@ -1,3 +1,6 @@
+export type ActivityChoice = 'Ciclismo' | 'Corsa' | 'Flessioni' | 'Sci';
+export type League = 'Bronze' | 'Silver' | 'Gold' | 'Platinum' | 'Diamond';
+
 export type UserProfile = {
   id: string;
   name: string;
@@ -6,6 +9,8 @@ export type UserProfile = {
   score: number;
   streak: number;
   lastResponseTimestamp?: number;
+  activity?: ActivityChoice;
+  league?: League;
 };
 
 export type Comment = {
