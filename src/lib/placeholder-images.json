@@ -5,6 +5,12 @@
       "description": "A person doing a push-up in a park.",
       "imageUrl": "https://images.unsplash.com/photo-1636834669766-750b6f6d2b0d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxwdXNoLXVwJTIwcGFya3xlbnwwfHx8fDE3NTg5MzA0Mjl8MA&ixlib=rb-4.1.0&q=80&w=1080",
       "imageHint": "push-up park"
+    },
+    {
+      "id": "movie-2016-theme",
+      "description": "A scene reminiscent of a popular 2016 science fiction movie.",
+      "imageUrl": "https://images.unsplash.com/photo-1568952433726-3896e3881c65?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw2fHxzY2llbmNlJTIwZmljdGlvbnxlbnwwfHx8fDE3NTkxNjE1MTN8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "science fiction"
     }
   ]
 }
