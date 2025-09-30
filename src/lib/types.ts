@@ -8,7 +8,7 @@ export type UserProfile = {
   avatarUrl: string;
   score: number;
   streak: number;
-  activity?: ActivityChoice;
+  activity?: ActivityChoice | null; // Can be null for new users
   league?: League;
   lastResponseTimestamp?: number;
 };
@@ -28,7 +28,7 @@ export type Like = {
 }
 
 export type Activity = {
-  id: string;
+  id:string;
   userId: string;
   userName: string;
   userAvatar: string;
@@ -43,3 +43,5 @@ export type Activity = {
 export type Friendship = {
   [key: string]: boolean;
 };
+
+    
