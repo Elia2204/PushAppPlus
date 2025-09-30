@@ -1,60 +1,63 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function to check if the user is the owner of the data
-    function isOwner(userId) {
-      return request.auth != null && request.auth.uid == userId;
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
     }
 
-    // Users Collection
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    // USERS COLLECTION
     match /users/{userId} {
-      // Anyone authenticated can read user profiles (for leaderboards, profiles)
-      allow read: if request.auth != null;
-      
+      // Anyone authenticated can read any user's profile (for profile pages, leaderboards)
+      allow read: if isSignedIn();
+
       // Only the user themselves can create or update their own profile
       allow write: if isOwner(userId);
     }
 
-    // Activities Collection
+    // ACTIVITIES COLLECTION
     match /activities/{activityId} {
       // Anyone authenticated can read the activity feed
-      allow read: if request.auth != null;
-      
-      // Users can create new activities. They can only update/delete their own.
-      allow write: if request.auth != null && (resource == null || isOwner(resource.data.userId));
-    }
-    
-    // Comments Subcollection
-    match /activities/{activityId}/comments/{commentId} {
-        // Anyone authenticated can read comments
-        allow read: if request.auth != null;
-        // Anyone authenticated can create a comment
-        allow create: if request.auth != null;
-        // Only the comment owner can update/delete it
-        allow update, delete: if request.auth != null && isOwner(resource.data.userId);
-    }
+      allow read: if isSignedIn();
 
-    // Likes Subcollection
-    match /activities/{activityId}/likes/{userId} {
-       // Anyone authenticated can read who liked a post
-       allow read: if request.auth != null;
-       // A user can only write (like/unlike) to their own like document
-       allow write: if isOwner(userId);
+      // A user can only create an activity for themselves.
+      // We don't allow updates to activities for now to keep things simple.
+      allow create: if isSignedIn() && isOwner(request.resource.data.userId);
+      allow update, delete: if false; // Disallow updates/deletes for now
+
+      // LIKES SUBCOLLECTION
+      match /likes/{userId} {
+        // Anyone authenticated can read likes.
+        allow read: if isSignedIn();
+        // A user can only like/unlike for themselves.
+        allow write: if isOwner(userId);
+      }
+
+      // COMMENTS SUBCOLLECTION
+      match /comments/{commentId} {
+         // Anyone authenticated can read comments
+        allow read: if isSignedIn();
+        // Anyone authenticated can create a comment
+        allow create: if isSignedIn() && isOwner(request.resource.data.userId);
+        allow update, delete: if false; // Disallow updates/deletes
+      }
     }
     
-    // User's Liked Activities Subcollection (for client-side checks)
-    match /users/{userId}/likedActivities/{activityId} {
+    // FRIENDSHIPS COLLECTION
+    match /friendships/{userId}/{document=**} {
+        // A user can only read/write to their own friendships data
         allow read, write: if isOwner(userId);
     }
-
-    // Friendships Collection
-    match /friendships/{userId}/following/{followedId} {
-        // Anyone authenticated can see who a user is following
-        allow read: if request.auth != null;
-        // A user can only manage their own following list
-        allow write: if isOwner(userId);
+    
+     // LIKED ACTIVITIES (User-specific)
+    match /users/{userId}/likedActivities/{activityId} {
+        // A user can only manage their own list of liked activities
+        allow read, write, delete: if isOwner(userId);
     }
   }
 }
